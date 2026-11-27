@@ -29,7 +29,7 @@ const TIERS = [
   { id: 'starter', name: 'Starter', price: '₦5,000/mo', desc: '2 Businesses, 3 Team Members, 30 AI Queries' },
   { id: 'business', name: 'Business', price: '₦12,000/qtr', desc: '5 Businesses, 10 Team Members, BNPL Credits' },
   { id: 'scale', name: 'Scale-Up', price: '₦45,000/yr', desc: 'Unlimited Businesses & Members, VIP Support' },
-  { id: 'free', name: 'Free Trial', price: '₦0', desc: '30-Day Free Trial Evaluation' },
+  { id: 'free', name: 'Free Trial', price: '₦0', desc: '60-Day Free Trial Evaluation' },
 ] as const;
 
 type PresetDuration = '30' | '90' | '365' | 'lifetime' | 'reset_trial' | 'custom';
@@ -304,7 +304,7 @@ export default function ChangePlanModal({
                   : 'border-hairline text-ink hover:bg-panel-subtle'
               }`}
             >
-              Reset 30-Day Trial
+              Reset 60-Day Trial
             </button>
             <button
               type='button'
