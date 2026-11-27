@@ -37,6 +37,49 @@ import type {
   AdminSlotPurchase,
 } from '@/types/index.ts';
 
+function stripAndDecodeDescription(raw: string, multiline: boolean): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (!/<[a-z!/]/i.test(trimmed)) return trimmed;
+
+  const noDangerousBlocks = trimmed
+    .replace(/<\s*(script|style|iframe|noscript)\b[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, ' ');
+
+  const withFormatting = multiline
+    ? noDangerousBlocks
+        .replace(/<\s*li\b[^>]*>/gi, '\n• ')
+        .replace(/<\s*br\s*\/?>/gi, '\n')
+        .replace(/<\/\s*(?:p|div|li|h[1-6]|blockquote|pre)\s*>/gi, '\n')
+    : noDangerousBlocks
+        .replace(/<\s*br\s*\/?>|<\/\s*(?:p|div|li|h[1-6]|blockquote|pre)\s*>/gi, ' ');
+
+  const decoded = withFormatting
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#(?:39|x27);/gi, "'")
+    .replace(/&amp;/gi, '&');
+
+  return multiline
+    ? decoded.replace(/\n{3,}/g, '\n\n').trim()
+    : decoded.replace(/\s+/g, ' ').trim();
+}
+
+function getSafeExternalUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 type QueueTab = 'pending_approval' | 'approved' | 'rejected' | 'archived' | 'slots';
 
 const TABS: Array<{ key: QueueTab; label: string; tone: Tone }> = [
@@ -724,7 +767,7 @@ export default function AdminMarketplace() {
                         Description
                       </p>
                       <p className="text-xs text-gray-700 line-clamp-3 leading-relaxed">
-                        {product.description}
+                        {stripAndDecodeDescription(product.description, false)}
                       </p>
                     </div>
 
@@ -1318,9 +1361,43 @@ export default function AdminMarketplace() {
             <div>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Full Description</p>
               <p className="text-sm text-gray-800 whitespace-pre-wrap mt-1 leading-relaxed">
-                {inspectProduct.description}
+                {stripAndDecodeDescription(inspectProduct.description, true)}
               </p>
             </div>
+
+            {(inspectProduct.socialFacebook ||
+              inspectProduct.socialInstagram ||
+              inspectProduct.socialTiktok ||
+              inspectProduct.socialTwitter) && (
+              <div>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+                  Social Media Links
+                </p>
+                <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 flex flex-wrap gap-2 text-xs">
+                  {(
+                    [
+                      ['Facebook', getSafeExternalUrl(inspectProduct.socialFacebook)],
+                      ['Instagram', getSafeExternalUrl(inspectProduct.socialInstagram)],
+                      ['TikTok', getSafeExternalUrl(inspectProduct.socialTiktok)],
+                      ['X / Twitter', getSafeExternalUrl(inspectProduct.socialTwitter)],
+                    ] as Array<[string, string | null]>
+                  )
+                    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+                    .map(([label, href]) => (
+                      <a
+                        key={label}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-2.5 py-1 text-gray-700 hover:border-purple-400 hover:text-purple-700"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>{label}</span>
+                      </a>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {inspectProduct.attributes && Object.keys(inspectProduct.attributes).length > 0 && (
               <div>
