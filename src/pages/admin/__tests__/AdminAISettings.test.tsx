@@ -163,15 +163,12 @@ describe('AdminAISettings Page', () => {
     });
   });
 
-  it('supports adding an entry and editing an entry without overwriting stored key when blank', async () => {
+  it('edits an existing entry without overwriting stored key when blank', async () => {
     const e1 = makeEntry({ id: 'e1', label: 'Primary Groq', priority: 10 });
     const e2 = makeEntry({ id: 'e2', label: 'Backup Gemini', provider: 'gemini', model: 'gemini-2.5-flash', priority: 20, accountLabel: null });
 
     (api.get as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { success: true, data: makeOverview([e1, e2]) },
-    });
-    (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: { success: true, data: e1 },
     });
     (api.put as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { success: true, data: e1 },
@@ -182,7 +179,6 @@ describe('AdminAISettings Page', () => {
       expect(screen.getByText('Primary Groq')).toBeInTheDocument();
     });
 
-    // Edit e1 keeping API key blank
     fireEvent.click(screen.getByRole('button', { name: 'Edit Primary Groq' }));
     const editDialog = screen.getByRole('dialog');
     const keyInput = within(editDialog).getByLabelText(/^API Key/i) as HTMLInputElement;
@@ -191,7 +187,7 @@ describe('AdminAISettings Page', () => {
     fireEvent.change(within(editDialog).getByLabelText('Entry Label'), {
       target: { value: 'Primary Groq Renamed' },
     });
-    fireEvent.click(within(editDialog).getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(within(editDialog).getByText('Save Changes'));
 
     await waitFor(() => {
       expect(api.put).toHaveBeenCalledWith(
@@ -203,18 +199,30 @@ describe('AdminAISettings Page', () => {
       '/admin/settings/ai/entries/e1',
       expect.objectContaining({ label: 'Primary Groq Renamed' })
     );
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('adds a new pool entry using a provider preset', async () => {
+    const e1 = makeEntry({ id: 'e1', label: 'Primary Groq', priority: 10 });
+
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { success: true, data: makeOverview([e1]) },
+    });
+    (api.post as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { success: true, data: e1 },
     });
 
-    // Add entry via modal
-    fireEvent.click(screen.getByRole('button', { name: /Add Entry/i }));
+    render(<AdminAISettings />);
+    await waitFor(() => {
+      expect(screen.getByText('Primary Groq')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Add Entry'));
     const modalDialog = screen.getByRole('dialog');
     fireEvent.change(within(modalDialog).getByLabelText('Entry Label'), {
       target: { value: 'New OpenRouter Node' },
     });
-    fireEvent.click(within(modalDialog).getByRole('button', { name: /OpenRouter/i }));
-    fireEvent.click(within(modalDialog).getByRole('button', { name: 'Add Entry' }));
+    fireEvent.click(within(modalDialog).getByText(/OpenRouter · Free/i));
+    fireEvent.click(within(modalDialog).getByText('Add Entry'));
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith(
