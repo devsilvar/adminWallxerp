@@ -340,20 +340,42 @@ export default function AdminMarketplace() {
 
   // ── Actions: Approve, Reject, Takedown ──
 
+  const buildVersionConfig = (version?: number) =>
+    typeof version === 'number' && Number.isInteger(version) && version >= 1
+      ? { headers: { 'If-Match': `"${version}"` } }
+      : undefined;
+
+  const isConflictError = (err: unknown): boolean =>
+    Boolean(
+      err &&
+        typeof err === 'object' &&
+        'response' in err &&
+        (err as { response?: { status?: number } }).response?.status === 409,
+    );
+
   const handleApprove = async (product: AdminMarketplaceProduct) => {
     // Optimistic Update: Immediately remove from pending list
     const previousProducts = [...products];
     setProducts((prev) => prev.filter((p) => p.id !== product.id));
     setPendingCount((prev) => Math.max(0, prev - 1));
+    const versionConfig = buildVersionConfig(product.version);
 
     try {
-      await api.post(`/admin/marketplace/${product.id}/approve`);
+      if (versionConfig) {
+        await api.post(`/admin/marketplace/${product.id}/approve`, undefined, versionConfig);
+      } else {
+        await api.post(`/admin/marketplace/${product.id}/approve`);
+      }
       toast.success(`"${product.name}" approved and published to marketplace`);
     } catch (err: any) {
       // Rollback on failure
       setProducts(previousProducts);
       setPendingCount((prev) => prev + 1);
       toast.error(err.response?.data?.error?.message || 'Failed to approve product');
+      if (isConflictError(err)) {
+        void fetchQueue();
+        void fetchPendingCounts();
+      }
     }
   };
 
@@ -376,6 +398,7 @@ export default function AdminMarketplace() {
     setIsSubmittingReject(true);
     const productId = rejectingProduct.id;
     const productName = rejectingProduct.name;
+    const versionConfig = buildVersionConfig(rejectingProduct.version);
     const previousProducts = [...products];
 
     // Optimistic remove
@@ -383,15 +406,23 @@ export default function AdminMarketplace() {
     setPendingCount((prev) => Math.max(0, prev - 1));
 
     try {
-      await api.post(`/admin/marketplace/${productId}/reject`, {
-        reason: rejectionReason.trim(),
-      });
+      const payload = { reason: rejectionReason.trim() };
+      if (versionConfig) {
+        await api.post(`/admin/marketplace/${productId}/reject`, payload, versionConfig);
+      } else {
+        await api.post(`/admin/marketplace/${productId}/reject`, payload);
+      }
       toast.success(`"${productName}" rejected. Feedback emailed to merchant.`);
       setRejectingProduct(null);
     } catch (err: any) {
       setProducts(previousProducts);
       setPendingCount((prev) => prev + 1);
       toast.error(err.response?.data?.error?.message || 'Failed to reject product');
+      if (isConflictError(err)) {
+        setRejectingProduct(null);
+        void fetchQueue();
+        void fetchPendingCounts();
+      }
     } finally {
       setIsSubmittingReject(false);
     }
@@ -412,19 +443,28 @@ export default function AdminMarketplace() {
     setIsSubmittingTakedown(true);
     const productId = takedownProduct.id;
     const productName = takedownProduct.name;
+    const versionConfig = buildVersionConfig(takedownProduct.version);
     const previousProducts = [...products];
 
     setProducts((prev) => prev.filter((p) => p.id !== productId));
 
     try {
-      await api.post(`/admin/marketplace/${productId}/takedown`, {
-        reason: takedownReason.trim(),
-      });
+      const payload = { reason: takedownReason.trim() };
+      if (versionConfig) {
+        await api.post(`/admin/marketplace/${productId}/takedown`, payload, versionConfig);
+      } else {
+        await api.post(`/admin/marketplace/${productId}/takedown`, payload);
+      }
       toast.success(`"${productName}" taken down from public marketplace`);
       setTakedownProduct(null);
     } catch (err: any) {
       setProducts(previousProducts);
       toast.error(err.response?.data?.error?.message || 'Failed to take down product');
+      if (isConflictError(err)) {
+        setTakedownProduct(null);
+        void fetchQueue();
+        void fetchPendingCounts();
+      }
     } finally {
       setIsSubmittingTakedown(false);
     }
@@ -449,20 +489,29 @@ export default function AdminMarketplace() {
     setIsSubmittingSendBack(true);
     const productId = sendBackProduct.id;
     const productName = sendBackProduct.name;
+    const versionConfig = buildVersionConfig(sendBackProduct.version);
     const previousProducts = [...products];
 
     // Optimistically remove from current tab's product list
     setProducts((prev) => prev.filter((p) => p.id !== productId));
 
     try {
-      await api.post(`/admin/marketplace/${productId}/send-back`, {
-        reason: sendBackReason.trim(),
-      });
+      const payload = { reason: sendBackReason.trim() };
+      if (versionConfig) {
+        await api.post(`/admin/marketplace/${productId}/send-back`, payload, versionConfig);
+      } else {
+        await api.post(`/admin/marketplace/${productId}/send-back`, payload);
+      }
       toast.success(`"${productName}" sent back for review`);
       setSendBackProduct(null);
     } catch (err: unknown) {
       setProducts(previousProducts);
       toast.error(getErrorMessage(err, 'Failed to send back product'));
+      if (isConflictError(err)) {
+        setSendBackProduct(null);
+        void fetchQueue();
+        void fetchPendingCounts();
+      }
     } finally {
       setIsSubmittingSendBack(false);
     }

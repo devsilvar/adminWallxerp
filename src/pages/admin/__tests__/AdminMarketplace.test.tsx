@@ -203,4 +203,58 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       expect(screen.getAllByText('Full Grain Leather').length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  it('sends If-Match ETag header on approve when version is present and refreshes queue on 409 conflict', async () => {
+    const versionedProduct = { ...sampleProduct, version: 4 };
+    (api.get as any).mockImplementation((url: string, config?: any) => {
+      if (url === '/admin/marketplace') {
+        const status = config?.params?.status || 'pending_approval';
+        if (status === 'pending_approval') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              data: [versionedProduct],
+              pagination: { page: 1, totalPages: 1, total: 1, limit: 15 },
+            },
+          });
+        }
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: [],
+            pagination: { page: 1, totalPages: 1, total: 0, limit: 15 },
+          },
+        });
+      }
+      return Promise.reject(new Error('Unknown url'));
+    });
+
+    (api.post as any).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { error: { message: 'This listing was modified elsewhere. Please refresh and try again.' } },
+      },
+    });
+
+    render(<AdminMarketplace />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Executive Leather Briefcase')).toBeInTheDocument();
+    });
+
+    const initialGetCount = (api.get as any).mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /approve/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/admin/marketplace/prod-001/approve',
+        undefined,
+        { headers: { 'If-Match': '"4"' } }
+      );
+      expect(toast.error).toHaveBeenCalledWith(
+        'This listing was modified elsewhere. Please refresh and try again.'
+      );
+      expect((api.get as any).mock.calls.length).toBeGreaterThan(initialGetCount);
+    });
+  });
 });

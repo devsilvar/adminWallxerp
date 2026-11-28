@@ -1428,6 +1428,7 @@ export interface AdminMarketplaceProduct {
   socialTiktok?: string | null;
   socialTwitter?: string | null;
   status: AdminProductListingStatus;
+  version?: number;
   rejectionReason?: string | null;
   approvedAt?: string | null;
   approvedBy?: string | null;
