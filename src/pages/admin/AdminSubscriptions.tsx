@@ -17,9 +17,13 @@ import {
   Loader2,
   FileText,
   Copy,
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  CalendarRange,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { formatNaira } from './shared/format';
+import { formatNaira, formatCount } from './shared/format';
 import api, { getErrorMessage } from '@/lib/axios.ts';
 import { useAdminStatsStore } from '@/stores/admin.stats.store.ts';
 import type {
@@ -325,6 +329,61 @@ export default function AdminSubscriptions() {
             {formatNaira(counts.totalRevenueApproved)}
           </p>
           <p className='text-[11px] text-ink-subtle mt-0.5'>Cumulative subscription volume</p>
+        </div>
+      </div>
+
+      {/* Plan mix & renewals */}
+      <div className='grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4'>
+        <div className='rounded-xl border border-hairline bg-panel p-4 shadow-2xs'>
+          <div className='flex items-center justify-between text-ink-subtle'>
+            <span className='text-xs font-medium'>Expiring Soon</span>
+            <CalendarClock className='h-4 w-4 text-amber-500' />
+          </div>
+          <p className='mt-2 text-2xl font-bold text-amber-600 tabular-nums'>
+            {formatCount(counts.expiringSoon.count)}
+          </p>
+          <p className='text-[11px] text-ink-subtle mt-0.5'>
+            Paid plans ending in {counts.expiringSoon.windowDays} days
+          </p>
+        </div>
+
+        <div className='rounded-xl border border-hairline bg-panel p-4 shadow-2xs'>
+          <div className='flex items-center justify-between text-ink-subtle'>
+            <span className='text-xs font-medium'>Monthly Plans</span>
+            <CalendarDays className='h-4 w-4 text-primary-500' />
+          </div>
+          <p className='mt-2 text-2xl font-bold text-primary-700 tabular-nums'>
+            {formatCount(counts.planMix.monthly.count)}
+          </p>
+          <p className='text-[11px] text-ink-subtle mt-0.5'>
+            {formatNaira(counts.planMix.monthly.amountNaira)} collected · approved payments
+          </p>
+        </div>
+
+        <div className='rounded-xl border border-hairline bg-panel p-4 shadow-2xs'>
+          <div className='flex items-center justify-between text-ink-subtle'>
+            <span className='text-xs font-medium'>Quarterly Plans</span>
+            <CalendarRange className='h-4 w-4 text-emerald-500' />
+          </div>
+          <p className='mt-2 text-2xl font-bold text-emerald-600 tabular-nums'>
+            {formatCount(counts.planMix.quarterly.count)}
+          </p>
+          <p className='text-[11px] text-ink-subtle mt-0.5'>
+            {formatNaira(counts.planMix.quarterly.amountNaira)} collected · approved payments
+          </p>
+        </div>
+
+        <div className='rounded-xl border border-hairline bg-panel p-4 shadow-2xs'>
+          <div className='flex items-center justify-between text-ink-subtle'>
+            <span className='text-xs font-medium'>Yearly Plans</span>
+            <CalendarCheck className='h-4 w-4 text-violet-500' />
+          </div>
+          <p className='mt-2 text-2xl font-bold text-violet-600 tabular-nums'>
+            {formatCount(counts.planMix.annual.count)}
+          </p>
+          <p className='text-[11px] text-ink-subtle mt-0.5'>
+            {formatNaira(counts.planMix.annual.amountNaira)} collected · approved payments
+          </p>
         </div>
       </div>
 
