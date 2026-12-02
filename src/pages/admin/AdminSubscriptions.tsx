@@ -22,11 +22,59 @@ import toast from 'react-hot-toast';
 import { formatNaira } from './shared/format';
 import api, { getErrorMessage } from '@/lib/axios.ts';
 import { useAdminStatsStore } from '@/stores/admin.stats.store.ts';
-import type { SubscriptionSubmission } from '@/types/index.ts';
+import type {
+  PlanMixBucket,
+  RawSubscriptionDeskCounts,
+  SubscriptionDeskCounts,
+  SubscriptionSubmission,
+} from '@/types/index.ts';
 import { usePaginationTransition } from '@/hooks/usePaginationTransition';
 import { getSSEClient } from '@/lib/sse-client';
 
 type StatusTab = 'all' | 'pending' | 'approved' | 'rejected';
+
+const bucket = (b?: Partial<PlanMixBucket> | null): PlanMixBucket => ({
+  count: b?.count ?? 0,
+  amountNaira: b?.amountNaira ?? 0,
+});
+
+const EMPTY_COUNTS: SubscriptionDeskCounts = {
+  pending: 0,
+  approved: 0,
+  rejected: 0,
+  totalRevenueApproved: 0,
+  planMix: {
+    monthly: bucket(),
+    quarterly: bucket(),
+    annual: bucket(),
+    other: bucket(),
+  },
+  expiringSoon: {
+    count: 0,
+    windowDays: 7,
+  },
+};
+
+function normalizeCounts(
+  raw: RawSubscriptionDeskCounts | null | undefined,
+): SubscriptionDeskCounts {
+  return {
+    pending: raw?.pending ?? 0,
+    approved: raw?.approved ?? 0,
+    rejected: raw?.rejected ?? 0,
+    totalRevenueApproved: raw?.totalRevenueApproved ?? 0,
+    planMix: {
+      monthly: bucket(raw?.planMix?.monthly),
+      quarterly: bucket(raw?.planMix?.quarterly),
+      annual: bucket(raw?.planMix?.annual),
+      other: bucket(raw?.planMix?.other),
+    },
+    expiringSoon: {
+      count: raw?.expiringSoon?.count ?? 0,
+      windowDays: raw?.expiringSoon?.windowDays ?? 7,
+    },
+  };
+}
 
 export default function AdminSubscriptions() {
   const [submissions, setSubmissions] = useState<SubscriptionSubmission[]>([]);
@@ -37,12 +85,7 @@ export default function AdminSubscriptions() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const { isPageLoading, pendingPage, start, finish } = usePaginationTransition();
-  const [counts, setCounts] = useState({
-    pending: 0,
-    approved: 0,
-    rejected: 0,
-    totalRevenueApproved: 0,
-  });
+  const [counts, setCounts] = useState<SubscriptionDeskCounts>(EMPTY_COUNTS);
 
   // Selected submission for Receipt Inspector modal
   const [inspectingSub, setInspectingSub] = useState<SubscriptionSubmission | null>(null);
@@ -71,9 +114,7 @@ export default function AdminSubscriptions() {
       if (res.data.success) {
         setSubmissions(res.data.data);
         setTotalPages(res.data.pagination?.totalPages || 1);
-        if (res.data.counts) {
-          setCounts(res.data.counts);
-        }
+        setCounts(normalizeCounts(res.data.counts));
       }
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to load subscription submissions'));
