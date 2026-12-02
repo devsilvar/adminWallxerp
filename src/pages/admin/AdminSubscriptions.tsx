@@ -19,6 +19,7 @@ import {
   Copy,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { formatNaira } from './shared/format';
 import api, { getErrorMessage } from '@/lib/axios.ts';
 import { useAdminStatsStore } from '@/stores/admin.stats.store.ts';
 import type { SubscriptionSubmission } from '@/types/index.ts';
@@ -280,7 +281,7 @@ export default function AdminSubscriptions() {
             <CreditCard className='h-4 w-4 text-primary-500' />
           </div>
           <p className='mt-2 text-2xl font-bold text-primary-700 tabular-nums'>
-            â‚¦{counts.totalRevenueApproved.toLocaleString()}
+            {formatNaira(counts.totalRevenueApproved)}
           </p>
           <p className='text-[11px] text-ink-subtle mt-0.5'>Cumulative subscription volume</p>
         </div>
@@ -410,7 +411,7 @@ export default function AdminSubscriptions() {
 
                       <td className='py-3.5 px-4'>
                         <span className='font-bold text-ink tabular-nums text-sm'>
-                          â‚¦{Number(sub.amount).toLocaleString()}
+                          {formatNaira(Number(sub.amount))}
                         </span>
                       </td>
 
@@ -644,7 +645,7 @@ export default function AdminSubscriptions() {
                   <div className='flex items-center justify-between'>
                     <span className='text-ink-muted'>Claimed Amount:</span>
                     <span className='font-extrabold text-primary-700 text-sm'>
-                      â‚¦{Number(inspectingSub.amount).toLocaleString()}
+                      {formatNaira(Number(inspectingSub.amount))}
                     </span>
                   </div>
 

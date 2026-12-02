@@ -527,7 +527,7 @@ export default function AdminWithdrawals() {
           </p>
           <p className='mt-0.5 text-[11px] text-ink-subtle'>
             {disputeStats && disputeStats.count > 0 
-              ? `â‚¦${disputeStats.valueNaira.toLocaleString()} held â€” oldest ${disputeStats.oldestHours}h` 
+              ? `${formatNaira(disputeStats.valueNaira)} held â€” oldest ${disputeStats.oldestHours}h` 
               : 'No active disputes'}
           </p>
         </div>
@@ -823,7 +823,7 @@ export default function AdminWithdrawals() {
         }
         subtitle={
           selectedWithdrawal?.status === 'failed' && selectedWithdrawal?.needsReconciliation
-            ? `The transfer failed. â‚¦${selectedWithdrawal.amount.toLocaleString()} is held in the merchant's wallet and has NOT been returned to them. Decide what happens next.`
+            ? `The transfer failed. ${formatNaira(selectedWithdrawal.amount)} is held in the merchant's wallet and has NOT been returned to them. Decide what happens next.`
             : selectedWithdrawal?.status === 'processing'
               ? 'Cancel transfer and return funds to merchant wallet balance'
               : 'Provide a reason for rejection'
