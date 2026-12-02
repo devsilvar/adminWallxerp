@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/check-encoding.mjs && tsc -b && vite build",
+    "check:encoding": "node scripts/check-encoding.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",

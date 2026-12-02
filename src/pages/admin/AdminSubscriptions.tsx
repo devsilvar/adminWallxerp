@@ -324,7 +324,7 @@ export default function AdminSubscriptions() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder='Search customer, email, businessâ€¦'
+            placeholder='Search customer, email, business…'
             className='w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-hairline bg-panel text-ink placeholder:text-ink-subtle focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
           />
         </div>
@@ -349,7 +349,7 @@ export default function AdminSubscriptions() {
                 <tr>
                   <td colSpan={6} className='py-12 text-center text-ink-subtle'>
                     <RefreshCw className='mx-auto h-6 w-6 animate-spin mb-2 text-primary-600' />
-                    Loading submissions queueâ€¦
+                    Loading submissions queue…
                   </td>
                 </tr>
               ) : submissions.length === 0 ? (
@@ -501,7 +501,7 @@ export default function AdminSubscriptions() {
         )}
       </div>
 
-      {/* â”€â”€ Receipt Inspector Modal â”€â”€ */}
+      {/* ── Receipt Inspector Modal ── */}
       {inspectingSub && (
         <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150'>
           <div className='relative w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl bg-panel border border-hairline shadow-2xl flex flex-col md:flex-row'>
@@ -711,7 +711,7 @@ export default function AdminSubscriptions() {
                       className='w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50'
                     >
                       <CheckCircle2 className='h-4 w-4' />
-                      <span>{actionLoading ? 'Activatingâ€¦' : 'Approve & Activate Plan'}</span>
+                      <span>{actionLoading ? 'Activating…' : 'Approve & Activate Plan'}</span>
                     </button>
 
                     <button
@@ -736,7 +736,7 @@ export default function AdminSubscriptions() {
         </div>
       )}
 
-      {/* â”€â”€ Rejection Reason Modal â”€â”€ */}
+      {/* ── Rejection Reason Modal ── */}
       {rejectModalOpen && inspectingSub && (
         <div className='fixed inset-0 z-60 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150'>
           <div className='w-full max-w-md rounded-2xl bg-panel border border-hairline p-6 shadow-2xl space-y-4'>
@@ -777,7 +777,7 @@ export default function AdminSubscriptions() {
                 onClick={handleRejectSubmit}
                 className='px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-50'
               >
-                {actionLoading ? 'Rejectingâ€¦' : 'Confirm Rejection'}
+                {actionLoading ? 'Rejecting…' : 'Confirm Rejection'}
               </button>
             </div>
           </div>
