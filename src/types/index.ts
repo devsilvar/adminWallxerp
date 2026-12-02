@@ -670,6 +670,32 @@ export interface SubscriptionSubmission {
   } | null;
 }
 
+export interface PlanMixBucket {
+  count: number;
+  amountNaira: number;
+}
+
+/** Raw `counts` as it arrives off the wire — every level optional, because a
+ *  stale backend (mid-deploy) returns the old four-key object. */
+export interface RawSubscriptionDeskCounts {
+  pending?: number;
+  approved?: number;
+  rejected?: number;
+  totalRevenueApproved?: number;
+  planMix?: Partial<Record<'monthly' | 'quarterly' | 'annual' | 'other', Partial<PlanMixBucket>>>;
+  expiringSoon?: Partial<{ windowDays: number; count: number }>;
+}
+
+/** Normalised `counts` the page actually renders. Mirrors admin.service. */
+export interface SubscriptionDeskCounts {
+  pending: number;
+  approved: number;
+  rejected: number;
+  totalRevenueApproved: number;
+  planMix: { monthly: PlanMixBucket; quarterly: PlanMixBucket; annual: PlanMixBucket; other: PlanMixBucket };
+  expiringSoon: { windowDays: number; count: number };
+}
+
 export interface UserFeedback {
   id: string;
   userId?: string | null;
