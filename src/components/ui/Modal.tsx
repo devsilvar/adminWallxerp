@@ -32,6 +32,8 @@ type ModalProps = {
   children: ReactNode;
   /** Allow closing via Escape / backdrop tap. Default true */
   dismissible?: boolean;
+  /** Dock cleanly as a bottom sheet on <sm mobile viewports. Default false */
+  mobileSheet?: boolean;
 };
 
 const SIZE_CLASS: Record<ModalSize, string> = {
@@ -50,6 +52,7 @@ export default function Modal({
   footer,
   children,
   dismissible = true,
+  mobileSheet = false,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -98,9 +101,16 @@ export default function Modal({
 
   if (!isOpen) return null;
 
+  const containerPositionClass = mobileSheet
+    ? 'items-end sm:items-center p-0 sm:p-4'
+    : 'items-center p-3 sm:p-4';
+  const panelShapeClass = mobileSheet
+    ? 'max-h-[92dvh] sm:max-h-[88dvh] rounded-t-2xl sm:rounded-none my-0 sm:my-auto animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200'
+    : 'max-h-[88dvh] rounded-none my-auto animate-in zoom-in-95 duration-150';
+
   return createPortal(
     <div
-      className='fixed inset-0 z-[9999] w-screen h-screen min-h-screen flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs overflow-hidden animate-in fade-in duration-150'
+      className={`fixed inset-0 z-[9999] w-screen h-screen h-dvh flex justify-center bg-slate-950/60 backdrop-blur-xs overflow-hidden animate-in fade-in duration-150 ${containerPositionClass}`}
       onClick={(e) => {
         // Only a direct tap on the backdrop closes — clicks inside the panel
         // bubble here but e.target !== e.currentTarget filters them out.
@@ -113,7 +123,7 @@ export default function Modal({
         aria-modal='true'
         aria-labelledby='modal-title'
         tabIndex={-1}
-        className={`relative z-10 flex max-h-[88vh] w-full flex-col rounded-none bg-white shadow-2xl border border-gray-300 outline-none my-auto pointer-events-auto animate-in zoom-in-95 duration-150 ${SIZE_CLASS[size]}`}
+        className={`relative z-10 flex w-full flex-col bg-white shadow-2xl border border-gray-300 outline-none pointer-events-auto ${panelShapeClass} ${SIZE_CLASS[size]}`}
       >
         {/* Pinned Straight Header */}
         <div className='shrink-0 flex items-center justify-between border-b border-gray-200 px-5 py-3.5 bg-gray-50'>
@@ -136,18 +146,28 @@ export default function Modal({
             }}
             disabled={!dismissible}
             aria-label='Close modal'
-            className='rounded-none p-1.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition-colors disabled:cursor-not-allowed disabled:opacity-40'
+            className='rounded-none p-2 sm:p-1.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition-colors disabled:cursor-not-allowed disabled:opacity-40'
           >
             <X className='h-4 w-4' />
           </button>
         </div>
 
         {/* Scrollable Compact Body */}
-        <div className='flex-1 overflow-y-auto px-5 py-4'>{children}</div>
+        <div
+          className={`flex-1 overflow-y-auto px-5 py-4 ${
+            mobileSheet && !footer ? 'pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4' : ''
+          }`}
+        >
+          {children}
+        </div>
 
         {/* Pinned Straight Footer */}
         {footer && (
-          <div className='shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 border-t border-gray-200 px-5 py-3 bg-gray-50'>
+          <div
+            className={`shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 border-t border-gray-200 px-5 py-3 bg-gray-50 ${
+              mobileSheet ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3' : ''
+            }`}
+          >
             {footer}
           </div>
         )}
