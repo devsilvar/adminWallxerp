@@ -25,12 +25,49 @@ interface DowngradePreviewData {
   isOverLimit: boolean;
 }
 
-const TIERS = [
+interface PlanCard {
+  id: string;
+  name: string;
+  price: string;
+  desc: string;
+}
+
+/** Backend `PlanDefinition` subset returned by GET /public/subscription-plans. */
+interface PlanDefinitionLite {
+  name: string;
+  tier: string;
+  priceNgn: number;
+  billingCycle: 'monthly' | 'quarterly' | 'annual';
+  maxBusinesses: number;
+  maxTeamMembers: number;
+  maxMonthlyAiQueries: number;
+}
+
+/** Render-only fallback. The backend catalog is the source of truth; these are
+ *  used only when the catalog request fails, so a network blip never blocks an
+ *  admin from changing a plan. */
+const FALLBACK_TIER_CARDS: PlanCard[] = [
   { id: 'starter', name: 'Starter', price: '₦5,000/mo', desc: '2 Businesses, 3 Team Members, 30 AI Queries' },
   { id: 'business', name: 'Business', price: '₦12,000/qtr', desc: '5 Businesses, 10 Team Members, BNPL Credits' },
   { id: 'scale', name: 'Scale-Up', price: '₦45,000/yr', desc: 'Unlimited Businesses & Members, VIP Support' },
   { id: 'free', name: 'Free Trial', price: '₦0', desc: '60-Day Free Trial Evaluation' },
-] as const;
+];
+
+const TIER_RENDER_ORDER = ['starter', 'business', 'scale', 'free'];
+const CYCLE_SUFFIX: Record<string, string> = { monthly: 'mo', quarterly: 'qtr', annual: 'yr' };
+
+function formatPlanPrice(plan: PlanDefinitionLite): string {
+  if (!plan.priceNgn) return '₦0';
+  const suffix = CYCLE_SUFFIX[plan.billingCycle] ?? '';
+  return `₦${plan.priceNgn.toLocaleString('en-NG')}${suffix ? `/${suffix}` : ''}`;
+}
+
+function formatPlanLimits(plan: PlanDefinitionLite): string {
+  const count = (n: number) => (n === -1 ? 'Unlimited' : String(n));
+  return `${count(plan.maxBusinesses)} Businesses, ${count(plan.maxTeamMembers)} Team Members, ${count(
+    plan.maxMonthlyAiQueries
+  )} AI Queries`;
+}
 
 type PresetDuration = '30' | '90' | '365' | 'lifetime' | 'reset_trial' | 'custom';
 
@@ -46,6 +83,12 @@ const TIER_ALIASES: Record<string, string> = {
   scaleup: 'scale',
   free_trial: 'free',
   trial: 'free',
+  // Billing-cycle words were written to subscription_tier by older approval
+  // paths. Mirrors backend TIER_ALIASES in config/subscription-plans.ts.
+  monthly: 'starter',
+  quarterly: 'business',
+  annual: 'scale',
+  yearly: 'scale',
 };
 
 function canonicalTier(raw: string): string {
@@ -66,6 +109,43 @@ export default function ChangePlanModal({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [preview, setPreview] = useState<DowngradePreviewData | null>(null);
   const [confirmChecked, setConfirmChecked] = useState<boolean>(false);
+  const [tierCards, setTierCards] = useState<PlanCard[]>(FALLBACK_TIER_CARDS);
+
+  // Prices and limits come from the backend plan catalog so an admin never
+  // approves against a stale hardcoded figure.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+
+    api
+      .get('/public/subscription-plans')
+      .then((res) => {
+        const plans = res.data?.data as Record<string, PlanDefinitionLite> | undefined;
+        if (!plans || typeof plans !== 'object') return;
+
+        const cards = TIER_RENDER_ORDER.flatMap((id) => {
+          const plan = plans[id];
+          if (!plan) return [];
+          return [
+            {
+              id,
+              name: plan.name,
+              price: formatPlanPrice(plan),
+              desc: formatPlanLimits(plan),
+            },
+          ];
+        });
+
+        if (!cancelled && cards.length > 0) setTierCards(cards);
+      })
+      .catch(() => {
+        // Keep the fallback cards — plan switching must stay available offline.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (user) {
@@ -197,7 +277,8 @@ export default function ChangePlanModal({
           <div>
             <span className='text-ink-subtle text-[11px] block'>Current Plan</span>
             <span className='font-semibold text-ink capitalize'>
-              {user.subscriptionTier ? user.subscriptionTier.replace('_', ' ') : 'Free Trial'}
+              {tierCards.find((t) => t.id === canonicalTier(user.subscriptionTier || 'free'))?.name ??
+                'Free Trial'}
             </span>
           </div>
           {user.subscriptionExpiresAt && (
@@ -214,7 +295,7 @@ export default function ChangePlanModal({
         <div>
           <label className='block font-semibold text-ink mb-1.5'>Select Target Tier</label>
           <div className='grid grid-cols-2 gap-2'>
-            {TIERS.map((tier) => {
+            {tierCards.map((tier) => {
               const isSelected = selectedTier === tier.id;
               return (
                 <button
