@@ -1,5 +1,5 @@
 import { getAccessToken } from '@/lib/session.ts';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CreditCard,
   Search,
@@ -83,7 +83,7 @@ function normalizeCounts(
 export default function AdminSubscriptions() {
   const [submissions, setSubmissions] = useState<SubscriptionSubmission[]>([]);
   const [loading, setLoading] = useState(true);
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const hasLoadedOnceRef = useRef(false);
   const [activeTab, setActiveTab] = useState<StatusTab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -101,7 +101,7 @@ export default function AdminSubscriptions() {
 
   const fetchSubmissions = useCallback(async () => {
     setLoading(true);
-    if (hasLoadedOnce) start(page);
+    if (hasLoadedOnceRef.current) start(page);
     try {
       const params: Record<string, any> = {
         page,
@@ -125,9 +125,9 @@ export default function AdminSubscriptions() {
     } finally {
       setLoading(false);
       finish();
-      setHasLoadedOnce(true);
+      hasLoadedOnceRef.current = true;
     }
-  }, [activeTab, page, search, hasLoadedOnce, start, finish]);
+  }, [activeTab, page, search, start, finish]);
 
   const handlePageChange = (next: number) => {
     if (next === page || isPageLoading) return;
@@ -222,7 +222,7 @@ export default function AdminSubscriptions() {
   };
 
   const getReceiptUrl = (sub: SubscriptionSubmission | null): string => {
-    if (!sub) return '';
+    if (!sub || (!sub.receiptUrl && !sub.receiptPath)) return '';
     // If it's already a full public URL (e.g. Cloudinary HTTPS link), use it directly
     if (sub.receiptUrl && (sub.receiptUrl.startsWith('http://') || sub.receiptUrl.startsWith('https://'))) {
       return sub.receiptUrl;
@@ -424,7 +424,7 @@ export default function AdminSubscriptions() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder='Search customer, email, business…'
+            placeholder='Search customer, email, business, ref…'
             className='w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-hairline bg-panel text-ink placeholder:text-ink-subtle focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
           />
         </div>
@@ -490,6 +490,18 @@ export default function AdminSubscriptions() {
                                 <span>{sub.businessName}</span>
                               </p>
                             )}
+                            {sub.paymentChannel === 'online_gateway' && (
+                              <div className='flex flex-wrap items-center gap-1 mt-1'>
+                                <span className='inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200'>
+                                  Online{sub.gatewayProvider ? ` · ${sub.gatewayProvider}` : ''}
+                                </span>
+                                {sub.gatewayReference && (
+                                  <span className='text-[10px] font-mono text-ink-muted truncate max-w-[160px]' title={sub.gatewayReference}>
+                                    {sub.gatewayReference}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             {(sub.receiptFileName || sub.receiptUrl) && (
                               <div className='flex items-center gap-1 mt-1'>
                                 <span className='inline-flex items-center gap-1 text-[10px] text-primary-700 bg-primary-50 px-1.5 py-0.2 rounded border border-primary-200/60 max-w-[190px] truncate'>
@@ -538,29 +550,37 @@ export default function AdminSubscriptions() {
 
                       <td className='py-3.5 px-4 text-right'>
                         <div className='inline-flex items-center justify-end gap-1.5'>
-                          <button
-                            type='button'
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setInspectingSub(sub);
-                            }}
-                            className='inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors shadow-2xs'
-                          >
-                            <Eye className='h-3.5 w-3.5' />
-                            <span>View Proof</span>
-                          </button>
-                          {(sub.receiptUrl || sub.receiptFileName) && (
-                            <a
-                              href={getReceiptUrl(sub)}
-                              target='_blank'
-                              rel='noopener noreferrer'
-                              onClick={(e) => e.stopPropagation()}
-                              title='Open receipt directly in new tab'
-                              className='p-1.5 rounded-lg border border-hairline bg-panel text-ink-muted hover:text-primary-700 hover:bg-primary-50 transition-colors shadow-2xs'
-                            >
-                              <ExternalLink className='h-3.5 w-3.5' />
-                            </a>
-                          )}
+                          {(() => {
+                            const rowReceiptUrl = getReceiptUrl(sub);
+                            const isOnline = sub.paymentChannel === 'online_gateway';
+                            return (
+                              <>
+                                <button
+                                  type='button'
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setInspectingSub(sub);
+                                  }}
+                                  className='inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors shadow-2xs'
+                                >
+                                  <Eye className='h-3.5 w-3.5' />
+                                  <span>{isOnline || !rowReceiptUrl ? 'Inspect' : 'View Proof'}</span>
+                                </button>
+                                {!isOnline && rowReceiptUrl && (
+                                  <a
+                                    href={rowReceiptUrl}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    onClick={(e) => e.stopPropagation()}
+                                    title='Open receipt directly in new tab'
+                                    className='p-1.5 rounded-lg border border-hairline bg-panel text-ink-muted hover:text-primary-700 hover:bg-primary-50 transition-colors shadow-2xs'
+                                  >
+                                    <ExternalLink className='h-3.5 w-3.5' />
+                                  </a>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </td>
                     </tr>
@@ -605,13 +625,36 @@ export default function AdminSubscriptions() {
       {inspectingSub && (
         <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150'>
           <div className='relative w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl bg-panel border border-hairline shadow-2xl flex flex-col md:flex-row'>
-            {/* Left: Document View (Image or PDF) */}
+            {/* Left: Document View (Image, PDF, or Online Gateway Summary) */}
             <div className='md:w-3/5 bg-gray-900 flex flex-col items-center justify-center p-4 min-h-[320px] md:min-h-[500px] border-b md:border-b-0 md:border-r border-hairline overflow-auto'>
               {!resolvedReceiptUrl ? (
-                <div className='text-center p-8 text-gray-400'>
-                  <FileText className='mx-auto h-12 w-12 opacity-30 mb-2' />
-                  <p className='text-sm font-medium'>No receipt document uploaded</p>
-                </div>
+                inspectingSub.paymentChannel === 'online_gateway' ? (
+                  <div className='text-center p-8 text-gray-200 max-w-sm space-y-3'>
+                    <div className='mx-auto h-12 w-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center'>
+                      <CreditCard className='h-6 w-6' />
+                    </div>
+                    <p className='text-sm font-bold text-white'>
+                      Online Gateway Checkout
+                    </p>
+                    <p className='text-xs text-gray-400'>
+                      Verified server-to-server via{' '}
+                      <span className='font-semibold text-emerald-300 capitalize'>
+                        {inspectingSub.gatewayProvider || 'online gateway'}
+                      </span>
+                      . No manual bank transfer receipt is required.
+                    </p>
+                    {inspectingSub.gatewayReference && (
+                      <div className='rounded-lg bg-gray-800/80 border border-gray-700 px-3 py-2 text-[11px] font-mono text-gray-200 break-all'>
+                        {inspectingSub.gatewayReference}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className='text-center p-8 text-gray-400'>
+                    <FileText className='mx-auto h-12 w-12 opacity-30 mb-2' />
+                    <p className='text-sm font-medium'>No receipt document uploaded</p>
+                  </div>
+                )
               ) : isPdf ? (
                 <div className='w-full h-full min-h-[420px] flex flex-col'>
                   <iframe
@@ -743,31 +786,70 @@ export default function AdminSubscriptions() {
                   </div>
 
                   <div className='flex items-center justify-between'>
-                    <span className='text-ink-muted'>Claimed Amount:</span>
+                    <span className='text-ink-muted'>
+                      {inspectingSub.paymentChannel === 'online_gateway' ? 'Plan Amount (Net):' : 'Claimed Amount:'}
+                    </span>
                     <span className='font-extrabold text-primary-700 text-sm'>
                       {formatNaira(Number(inspectingSub.amount))}
                     </span>
                   </div>
 
-                  <div className='flex items-center justify-between border-t border-hairline pt-2'>
-                    <span className='text-ink-muted flex items-center gap-1'>
-                      <FileText className='h-3 w-3' /> Proof Document:
-                    </span>
-                    {resolvedReceiptUrl ? (
-                      <a
-                        href={resolvedReceiptUrl}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className='font-semibold text-primary-700 hover:underline flex items-center gap-1 max-w-[200px] truncate'
-                        title={inspectingSub.receiptFileName || inspectingSub.receiptUrl || 'View receipt'}
-                      >
-                        <span className='truncate'>{inspectingSub.receiptFileName || 'View Receipt File'}</span>
-                        <ExternalLink className='h-3 w-3 shrink-0' />
-                      </a>
-                    ) : (
-                      <span className='text-ink-subtle italic'>Not provided</span>
-                    )}
-                  </div>
+                  {inspectingSub.paymentChannel === 'online_gateway' && (
+                    <>
+                      <div className='flex items-center justify-between'>
+                        <span className='text-ink-muted'>Payment Channel:</span>
+                        <span className='inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700'>
+                          Online · {inspectingSub.gatewayProvider || 'end2endpay'}
+                        </span>
+                      </div>
+                      {inspectingSub.gatewayReference && (
+                        <div className='flex items-center justify-between gap-2'>
+                          <span className='text-ink-muted shrink-0'>Gateway Ref:</span>
+                          <span className='font-mono text-[11px] text-ink truncate' title={inspectingSub.gatewayReference}>
+                            {inspectingSub.gatewayReference}
+                          </span>
+                        </div>
+                      )}
+                      {inspectingSub.processingFee != null && (
+                        <div className='flex items-center justify-between'>
+                          <span className='text-ink-muted'>Processing Fee:</span>
+                          <span className='font-semibold text-ink tabular-nums'>
+                            {formatNaira(Number(inspectingSub.processingFee))}
+                          </span>
+                        </div>
+                      )}
+                      {inspectingSub.grossAmount != null && (
+                        <div className='flex items-center justify-between'>
+                          <span className='text-ink-muted'>Gross Paid:</span>
+                          <span className='font-semibold text-ink tabular-nums'>
+                            {formatNaira(Number(inspectingSub.grossAmount))}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {(inspectingSub.paymentChannel !== 'online_gateway' || resolvedReceiptUrl) && (
+                    <div className='flex items-center justify-between border-t border-hairline pt-2'>
+                      <span className='text-ink-muted flex items-center gap-1'>
+                        <FileText className='h-3 w-3' /> Proof Document:
+                      </span>
+                      {resolvedReceiptUrl ? (
+                        <a
+                          href={resolvedReceiptUrl}
+                          target='_blank'
+                          rel='noopener noreferrer'
+                          className='font-semibold text-primary-700 hover:underline flex items-center gap-1 max-w-[200px] truncate'
+                          title={inspectingSub.receiptFileName || inspectingSub.receiptUrl || 'View receipt'}
+                        >
+                          <span className='truncate'>{inspectingSub.receiptFileName || 'View Receipt File'}</span>
+                          <ExternalLink className='h-3 w-3 shrink-0' />
+                        </a>
+                      ) : (
+                        <span className='text-ink-subtle italic'>Not provided</span>
+                      )}
+                    </div>
+                  )}
 
                   {inspectingSub.notes && (
                     <div className='border-t border-hairline pt-2'>
@@ -788,16 +870,18 @@ export default function AdminSubscriptions() {
                   )}
                 </div>
 
-                {/* Receiving Bank verification alert */}
-                <div className='rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800'>
-                  <p className='font-bold flex items-center gap-1'>
-                    <CheckCircle2 className='h-3.5 w-3.5 text-emerald-600' />
-                    Zenith Bank Plc Verification
-                  </p>
-                  <p className='text-[11px] text-emerald-700 mt-0.5'>
-                    Please confirm credit in Zenith Bank: <strong>1214382269</strong> (WallX Africa Limited) before approving.
-                  </p>
-                </div>
+                {/* Receiving Bank verification alert — manual bank transfers only */}
+                {inspectingSub.paymentChannel !== 'online_gateway' && (
+                  <div className='rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800'>
+                    <p className='font-bold flex items-center gap-1'>
+                      <CheckCircle2 className='h-3.5 w-3.5 text-emerald-600' />
+                      Zenith Bank Plc Verification
+                    </p>
+                    <p className='text-[11px] text-emerald-700 mt-0.5'>
+                      Please confirm credit in Zenith Bank: <strong>1214382269</strong> (WallX Africa Limited) before approving.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Actions Footer */}

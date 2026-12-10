@@ -643,6 +643,11 @@ export interface SubscriptionSubmission {
   plan: string;
   billingCycle: string;
   amount: number | string;
+  paymentChannel?: 'manual_bank_transfer' | 'online_gateway' | string;
+  gatewayProvider?: string | null;
+  gatewayReference?: string | null;
+  processingFee?: number | string | null;
+  grossAmount?: number | string | null;
   notes?: string | null;
   receiptUrl?: string | null;
   receiptFileName?: string | null;
@@ -747,6 +752,11 @@ export interface AdminUserSubscriptionSubmission {
   plan: string;
   billingCycle: string;
   amount: number;
+  paymentChannel?: 'manual_bank_transfer' | 'online_gateway' | string;
+  gatewayProvider?: string | null;
+  gatewayReference?: string | null;
+  processingFee?: number | string | null;
+  grossAmount?: number | string | null;
   receiptUrl?: string | null;
   status: 'pending' | 'approved' | 'rejected';
   notes?: string | null;

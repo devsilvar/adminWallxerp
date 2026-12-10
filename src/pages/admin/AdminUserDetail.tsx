@@ -607,53 +607,73 @@ export default function AdminUserDetail() {
             <Panel>
               <PanelHeader
                 title={`Subscription Submissions (${user.subscriptionSubmissions.length})`}
-                hint='Offline transfer payment receipts submitted by the user.'
+                hint='Bank transfer proofs and online gateway subscription payments for this user.'
               />
               <div className='divide-y divide-hairline'>
-                {user.subscriptionSubmissions.map((sub) => (
-                  <div key={sub.id} className='p-3.5 flex items-center justify-between gap-3 text-xs'>
-                    <div className='space-y-1'>
-                      <div className='flex items-center gap-2'>
-                        <span className='font-semibold text-ink capitalize'>{sub.plan} Plan</span>
-                        <StatusPill
-                          tone={
-                            sub.status === 'approved'
-                              ? 'success'
-                              : sub.status === 'rejected'
-                              ? 'danger'
-                              : 'warning'
-                          }
-                        >
-                          {sub.status}
-                        </StatusPill>
-                        <span className='font-mono font-medium text-ink'>
-                          {formatNaira(sub.amount)}
-                        </span>
-                      </div>
-                      <p className='text-[11px] text-ink-muted'>
-                        Cycle: <span className='capitalize font-medium'>{sub.billingCycle}</span> · Submitted {formatDate(sub.createdAt)}
-                      </p>
-                      {sub.notes && (
-                        <p className='text-[11px] text-ink-subtle italic'>
-                          "{sub.notes}"
+                {user.subscriptionSubmissions.map((sub) => {
+                  const isOnline = sub.paymentChannel === 'online_gateway';
+                  return (
+                    <div key={sub.id} className='p-3.5 flex items-center justify-between gap-3 text-xs'>
+                      <div className='space-y-1'>
+                        <div className='flex flex-wrap items-center gap-2'>
+                          <span className='font-semibold text-ink capitalize'>{sub.plan} Plan</span>
+                          <StatusPill
+                            tone={
+                              sub.status === 'approved'
+                                ? 'success'
+                                : sub.status === 'rejected'
+                                ? 'danger'
+                                : 'warning'
+                            }
+                          >
+                            {sub.status}
+                          </StatusPill>
+                          <span
+                            className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold border ${
+                              isOnline
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-panel-subtle text-ink-muted border-hairline'
+                            }`}
+                          >
+                            {isOnline ? `Online${sub.gatewayProvider ? ` · ${sub.gatewayProvider}` : ''}` : 'Bank Transfer'}
+                          </span>
+                          <span className='font-mono font-medium text-ink'>
+                            {formatNaira(sub.amount)}
+                          </span>
+                        </div>
+                        <p className='text-[11px] text-ink-muted'>
+                          Cycle: <span className='capitalize font-medium'>{sub.billingCycle}</span> · Submitted {formatDate(sub.createdAt)}
                         </p>
+                        {sub.gatewayReference && (
+                          <p className='text-[11px] text-ink-muted font-mono'>
+                            Ref: {sub.gatewayReference}
+                            {sub.processingFee != null && Number(sub.processingFee) > 0
+                              ? ` · Fee: ${formatNaira(Number(sub.processingFee))}`
+                              : ''}
+                          </p>
+                        )}
+                        {sub.notes && (
+                          <p className='text-[11px] text-ink-subtle italic'>
+                            "{sub.notes}"
+                          </p>
+                        )}
+                      </div>
+
+                      {sub.receiptUrl && (
+                        <a
+                          href={sub.receiptUrl}
+                          target='_blank'
+                          rel='noreferrer'
+                          className='inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 hover:underline shrink-0'
+                        >
+                          <FileText className='h-3.5 w-3.5' />
+                          <span>View Receipt</span>
+                          <ExternalLink className='h-3 w-3' />
+                        </a>
                       )}
                     </div>
-
-                    {sub.receiptUrl && (
-                      <a
-                        href={sub.receiptUrl}
-                        target='_blank'
-                        rel='noreferrer'
-                        className='inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 hover:underline shrink-0'
-                      >
-                        <FileText className='h-3.5 w-3.5' />
-                        <span>View Receipt</span>
-                        <ExternalLink className='h-3 w-3' />
-                      </a>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </Panel>
           )}
