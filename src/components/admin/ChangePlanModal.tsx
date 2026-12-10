@@ -3,6 +3,7 @@ import { Sparkles, Calendar, Clock, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Modal from '@/components/ui/Modal';
 import api, { getErrorMessage } from '@/lib/axios';
+import { canonicalTier } from '@/lib/subscription';
 import { useAuthStore } from '@/stores/auth.store';
 import type { AdminUser } from '@/types/index';
 
@@ -77,24 +78,6 @@ const TIER_DURATION: Record<string, PresetDuration> = {
   business: '90',
   scale: '365',
 };
-
-const TIER_ALIASES: Record<string, string> = {
-  scale_up: 'scale',
-  scaleup: 'scale',
-  free_trial: 'free',
-  trial: 'free',
-  // Billing-cycle words were written to subscription_tier by older approval
-  // paths. Mirrors backend TIER_ALIASES in config/subscription-plans.ts.
-  monthly: 'starter',
-  quarterly: 'business',
-  annual: 'scale',
-  yearly: 'scale',
-};
-
-function canonicalTier(raw: string): string {
-  const normalized = raw.toLowerCase().trim();
-  return TIER_ALIASES[normalized] ?? normalized;
-}
 
 export default function ChangePlanModal({
   isOpen,

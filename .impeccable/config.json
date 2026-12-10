@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "src/pages/admin/AdminSubscriptions.tsx"
+        ],
+        "createdAt": "2026-12-10T16:00:02.698Z",
+        "reason": "pre-existing code triage: L381 is flat categorical text-violet-600 on light bg-panel for Yearly Plans KPI, no gradient or cyan-on-dark neon palette"
+      }
+    ]
+  }
+}

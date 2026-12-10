@@ -17,6 +17,11 @@ const AdminDashboard = lazy(() => import('@/pages/admin/AdminDashboard.tsx'));
 const AdminUsers = lazy(() => import('@/pages/admin/AdminUsers.tsx'));
 const AdminUserDetail = lazy(() => import('@/pages/admin/AdminUserDetail.tsx'));
 const AdminBusinesses = lazy(() => import('@/pages/admin/AdminBusinesses.tsx'));
+const AdminBusinessDetail = lazy(() =>
+  import('@/pages/admin/AdminBusinessDetail.tsx').then((m) => ({
+    default: m.AdminBusinessDetail,
+  }))
+);
 const AdminAuditLogs = lazy(() => import('@/pages/admin/AdminAuditLogs.tsx'));
 const AdminWithdrawals = lazy(
   () => import('@/pages/admin/AdminWithdrawals.tsx'),
@@ -96,6 +101,7 @@ function AppShell() {
                 <Route path='/admin/users' element={<AdminUsers />} />
                 <Route path='/admin/users/:userId' element={<AdminUserDetail />} />
                 <Route path='/admin/businesses' element={<AdminBusinesses />} />
+                <Route path='/admin/businesses/:businessId' element={<AdminBusinessDetail />} />
                 <Route path='/admin/withdrawals' element={<AdminWithdrawals />} />
                 <Route path='/admin/settlement/withdrawals' element={<AdminWithdrawals />} />
                 <Route path='/admin/transactions' element={<AdminTransactions />} />

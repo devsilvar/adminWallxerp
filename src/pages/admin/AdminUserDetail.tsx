@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/Skeleton.tsx';
 import Button from '@/components/ui/Button.tsx';
 import ChangePlanModal from '@/components/admin/ChangePlanModal';
 import api from '@/lib/axios.ts';
+import { getPlanBadge } from '@/lib/subscription';
 import toast from 'react-hot-toast';
 import type { AdminUserDetail as AdminUserDetailType } from '@/types/index.ts';
 import { Panel, PanelEmpty, PanelHeader } from './shared/Panel';
@@ -48,20 +49,6 @@ function DetailItem({
     </div>
   );
 }
-
-const getPlanBadge = (tier?: string | null) => {
-  const t = (tier || 'free').toLowerCase();
-  if (t === 'scale' || t === 'scale_up') {
-    return { tone: 'info' as const, label: 'Scale-Up' };
-  }
-  if (t === 'business') {
-    return { tone: 'success' as const, label: 'Business' };
-  }
-  if (t === 'starter') {
-    return { tone: 'info' as const, label: 'Starter' };
-  }
-  return { tone: 'warning' as const, label: 'Free Trial' };
-};
 
 export default function AdminUserDetail() {
   const { userId } = useParams<{ userId: string }>();

@@ -619,6 +619,7 @@ export interface AdminDashboardStats {
 export interface AdminUser {
   id: string;
   email: string;
+  fullName?: string | null;
   phone?: string;
   role: string;
   isVerified: boolean;
@@ -726,6 +727,8 @@ export interface UserFeedback {
 
 export interface AdminUserBusiness {
   id: string;
+  userId?: string;
+  merchantId?: string;
   businessName: string;
   ownerName: string;
   taxId?: string | null;
@@ -733,12 +736,33 @@ export interface AdminUserBusiness {
   address?: string | null;
   state?: string | null;
   city?: string | null;
+  logoUrl?: string | null;
+  logoPublicId?: string | null;
+  paystackCustomerCode?: string | null;
   virtualAccountNumber?: string | null;
   virtualAccountBank?: string | null;
-  settlementAccountNumber?: string | null;
+  dvaFailureReason?: string | null;
+  dvaFailedAt?: string | null;
+  paystackSubaccountCode?: string | null;
+  settlementBankCode?: string | null;
   settlementBankName?: string | null;
+  settlementAccountNumber?: string | null;
   settlementAccountName?: string | null;
+  settlementConnectedAt?: string | null;
+  autoSplitEnabled?: boolean;
+  payoutChangePermitted?: boolean;
+  payoutChangePermittedAt?: string | null;
+  payoutChangePermittedBy?: string | null;
+  payoutChangeUsedAt?: string | null;
+  platformCommissionPct?: number;
+  taxSplitPercentage?: number;
+  defaultProfitMargin?: number;
+  taxReminderDay?: number;
+  voucherBonusPct?: number;
+  voucherAdjustmentThreshold?: number;
+  marketplaceSlotAllowance?: number;
   createdAt: string;
+  updatedAt?: string;
   _count?: {
     sales: number;
     expenses: number;
@@ -810,12 +834,86 @@ export interface AdminBusiness {
   id: string;
   businessName: string;
   ownerName: string;
-  taxId?: string;
-  businessType: string;
-  state?: string;
-  city?: string;
+  taxId?: string | null;
+  businessType: string | null;
+  merchantId: string;
+  address?: string | null;
+  state?: string | null;
+  city?: string | null;
+  logoUrl?: string | null;
   createdAt: string;
-  user: { id: string; email: string };
+  _count?: {
+    sales: number;
+    invoices: number;
+  };
+  user: {
+    id: string;
+    email: string;
+    fullName?: string | null;
+    isActive: boolean;
+  };
+}
+
+export interface AdminBusinessDetail {
+  id: string;
+  userId: string;
+  merchantId: string;
+  businessName: string;
+  ownerName: string;
+  taxId: string | null;
+  businessType: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  logoUrl: string | null;
+  logoPublicId: string | null;
+  paystackCustomerCode: string | null;
+  virtualAccountNumber: string | null;
+  virtualAccountBank: string | null;
+  dvaFailureReason: string | null;
+  dvaFailedAt: string | null;
+  paystackSubaccountCode: string | null;
+  settlementBankCode: string | null;
+  settlementBankName: string | null;
+  settlementAccountNumber: string | null;
+  settlementAccountName: string | null;
+  settlementConnectedAt: string | null;
+  autoSplitEnabled: boolean;
+  payoutChangePermitted: boolean;
+  payoutChangePermittedAt: string | null;
+  payoutChangePermittedBy: string | null;
+  payoutChangeUsedAt: string | null;
+  platformCommissionPct: number;
+  taxSplitPercentage: number;
+  defaultProfitMargin: number;
+  taxReminderDay: number;
+  voucherBonusPct: number;
+  voucherAdjustmentThreshold: number;
+  marketplaceSlotAllowance: number;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    email: string;
+    fullName: string | null;
+    phone: string | null;
+    isActive: boolean;
+    isVerified: boolean;
+    createdAt: string;
+  };
+  taxProfile: {
+    completedAt: string | null;
+    needsManualReview: boolean;
+    reviewReasons: string[];
+  } | null;
+  _count: {
+    sales: number;
+    expenses: number;
+    invoices: number;
+    customers: number;
+    members: number;
+    marketplaceProducts: number;
+  };
 }
 
 export interface AuditLog {
