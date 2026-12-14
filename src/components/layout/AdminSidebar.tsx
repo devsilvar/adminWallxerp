@@ -19,6 +19,7 @@ import {
   Megaphone,
   Settings,
   LifeBuoy,
+  Coins,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/auth.store.ts';
@@ -88,6 +89,7 @@ export default function AdminSidebar({
     { to: '/admin/reviews', label: 'Reviews', icon: Star },
     { to: '/admin/broadcasts', label: 'Broadcasts', icon: Megaphone },
     { to: '/admin/ai-settings', label: 'AI Settings', icon: Bot },
+    { to: '/admin/currency', label: 'Currency', icon: Coins },
     { to: '/admin/settings', label: 'Settings', icon: Settings },
   ];
 

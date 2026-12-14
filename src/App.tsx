@@ -33,6 +33,11 @@ const AdminUnverifiedInflows = lazy(
   () => import('@/pages/admin/AdminUnverifiedInflows.tsx'),
 );
 const AdminAISettings = lazy(() => import('@/pages/admin/AdminAISettings.tsx'));
+const AdminCurrency = lazy(() =>
+  import('@/pages/admin/AdminCurrency.tsx').then((m) => ({
+    default: m.AdminCurrency,
+  }))
+);
 const AdminSubscriptions = lazy(
   () => import('@/pages/admin/AdminSubscriptions.tsx'),
 );
@@ -113,6 +118,7 @@ function AppShell() {
                 <Route path='/admin/disputes' element={<AdminDisputes />} />
                 <Route path='/admin/reviews' element={<AdminReviews />} />
                 <Route path='/admin/broadcasts' element={<AdminBroadcasts />} />
+                <Route path='/admin/currency' element={<AdminCurrency />} />
                 <Route path='/admin/settings' element={<AdminSettings />} />
               </Route>
             </Route>
