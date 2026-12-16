@@ -29,6 +29,7 @@ const ACTION_TAGS = [
   { tag: 'payment.', label: 'Payments', tone: 'success' as const },
   { tag: 'subscription', label: 'Subscriptions', tone: 'info' as const },
   { tag: 'admin.broadcast_', label: 'Broadcasts', tone: 'info' as const },
+  { tag: 'marketplace_', label: 'Marketplace', tone: 'info' as const },
 ];
 
 function getActionCategory(action: string) {

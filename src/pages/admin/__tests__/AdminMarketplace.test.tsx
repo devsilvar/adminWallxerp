@@ -63,6 +63,9 @@ const sampleProduct = {
 describe('AdminMarketplace Moderation Console (Phase 8)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.get).mockReset();
+    vi.mocked(api.post).mockReset();
+    vi.mocked(api.patch).mockReset();
 
     vi.mocked(api.get).mockImplementation((url: string, config?: unknown) => {
       if (url === '/admin/marketplace') {
@@ -263,7 +266,46 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
     });
   });
 
-  it('lists categories in the Categories tab, populates category filter dynamically, and supports creating a custom category', async () => {
+  it('lists categories and shared specs, supports creating a custom category via picker, and refreshes after shared spec edits', async () => {
+    const sharedBrandAttr = {
+      id: 'attr-brand',
+      key: 'brand',
+      label: 'Brand',
+      type: 'text' as const,
+      required: true,
+      integer: null,
+      min: null,
+      max: null,
+      maxLength: 80,
+      options: null,
+      placeholder: 'e.g. Apple, Samsung',
+      defaultValue: null,
+      filterable: true,
+      isActive: true,
+      attachedCategories: [{ id: 'cat-sys-fashion', slug: 'fashion', label: 'Fashion & Apparel', isSystem: true }],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const sharedStorageAttr = {
+      id: 'attr-storage',
+      key: 'storage',
+      label: 'Storage',
+      type: 'select' as const,
+      required: false,
+      integer: null,
+      min: null,
+      max: null,
+      maxLength: null,
+      options: ['64GB', '128GB'],
+      placeholder: null,
+      defaultValue: null,
+      filterable: true,
+      isActive: true,
+      attachedCategories: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
     const seededSystemCategory = {
       id: 'cat-sys-fashion',
       slug: 'fashion',
@@ -281,6 +323,7 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
           sortOrder: 1,
         },
       ],
+      attachments: [],
       sortOrder: 1,
       isActive: true,
       isSystem: true,
@@ -289,10 +332,17 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       updatedAt: new Date().toISOString(),
     };
 
+    let categoriesResponse = [seededSystemCategory];
+
     vi.mocked(api.get).mockImplementation((url: string, config?: unknown) => {
       if (url === '/admin/marketplace/categories') {
         return Promise.resolve({
-          data: { success: true, data: [seededSystemCategory] },
+          data: { success: true, data: categoriesResponse },
+        } as never);
+      }
+      if (url === '/admin/marketplace/attributes') {
+        return Promise.resolve({
+          data: { success: true, data: [sharedBrandAttr, sharedStorageAttr] },
         } as never);
       }
       if (url === '/admin/marketplace') {
@@ -323,41 +373,48 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       return Promise.reject(new Error('Unknown url'));
     });
 
+    const createdPhonesCat = {
+      id: 'cat-custom-phones',
+      slug: 'phones-tablets',
+      label: 'Phones & Tablets',
+      description: 'Mobile devices',
+      defaultProductType: 'physical' as const,
+      attributeDefinitions: [
+        {
+          key: 'brand',
+          label: 'Brand',
+          type: 'text',
+          required: true,
+          filterable: true,
+          sortOrder: 1,
+        },
+        {
+          key: 'storage',
+          label: 'Storage',
+          type: 'select',
+          required: false,
+          options: ['64GB', '128GB'],
+          filterable: true,
+          sortOrder: 2,
+        },
+      ],
+      attachments: [],
+      sortOrder: 10,
+      isActive: true,
+      isSystem: false,
+      productCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
     vi.mocked(api.post).mockResolvedValueOnce({
+      data: { success: true, data: createdPhonesCat },
+    });
+
+    vi.mocked(api.patch).mockResolvedValueOnce({
       data: {
         success: true,
-        data: {
-          id: 'cat-custom-phones',
-          slug: 'phones-tablets',
-          label: 'Phones & Tablets',
-          description: 'Mobile devices',
-          defaultProductType: 'physical',
-          attributeDefinitions: [
-            {
-              key: 'brand',
-              label: 'Brand',
-              type: 'text',
-              required: true,
-              filterable: true,
-              sortOrder: 1,
-            },
-            {
-              key: 'storage',
-              label: 'Storage',
-              type: 'select',
-              required: false,
-              options: ['64GB', '128GB'],
-              filterable: true,
-              sortOrder: 2,
-            },
-          ],
-          sortOrder: 10,
-          isActive: true,
-          isSystem: false,
-          productCount: 0,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
+        data: { ...sharedStorageAttr, options: ['64GB', '128GB', '256GB'] },
       },
     });
 
@@ -376,13 +433,13 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       expect(screen.getByText('4 listings')).toBeInTheDocument();
     });
 
-    // System category lock enforced in Edit modal
+    // System category identity lock enforced in Edit modal
     fireEvent.click(screen.getByRole('button', { name: 'Edit Fashion & Apparel' }));
     expect(screen.getByLabelText(/URL Slug/i)).toBeDisabled();
     expect(screen.getByLabelText(/Active category/i)).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    // Open Add Category modal and create Phones & Tablets
+    // Open Add Category modal and multi-select Brand & Storage from shared library
     fireEvent.click(screen.getByRole('button', { name: /Add Category/i }));
     fireEvent.change(screen.getByLabelText(/Category Label/i), {
       target: { value: 'Phones & Tablets' },
@@ -393,27 +450,8 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       target: { value: 'physical' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Add Specification/i }));
-    fireEvent.change(screen.getByLabelText(/Display Label/i), {
-      target: { value: 'Brand' },
-    });
-    fireEvent.change(screen.getByLabelText(/Field Key/i), {
-      target: { value: 'brand' },
-    });
-    fireEvent.click(screen.getByLabelText(/^Required$/i));
-    fireEvent.click(screen.getByLabelText(/^Filterable$/i));
-
-    fireEvent.click(screen.getByRole('button', { name: /Add Specification/i }));
-    const labelInputs = screen.getAllByLabelText(/Display Label/i);
-    const keyInputs = screen.getAllByLabelText(/Field Key/i);
-    const typeSelects = screen.getAllByLabelText(/Field Type/i);
-    fireEvent.change(labelInputs[1], { target: { value: 'Storage' } });
-    fireEvent.change(keyInputs[1], { target: { value: 'storage' } });
-    fireEvent.change(typeSelects[1], { target: { value: 'select' } });
-    fireEvent.change(screen.getByLabelText(/Options \(comma-separated\)/i), {
-      target: { value: '64GB, 128GB' },
-    });
-
+    fireEvent.click(screen.getByLabelText(/Brand/i));
+    fireEvent.click(screen.getByLabelText(/Storage/i));
     fireEvent.click(screen.getByRole('button', { name: /Create Category/i }));
 
     await waitFor(() => {
@@ -423,17 +461,35 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
           slug: 'phones-tablets',
           label: 'Phones & Tablets',
           defaultProductType: 'physical',
-          attributeDefinitions: expect.arrayContaining([
-            expect.objectContaining({ key: 'brand', required: true, type: 'text' }),
-            expect.objectContaining({
-              key: 'storage',
-              type: 'select',
-              options: ['64GB', '128GB'],
-            }),
-          ]),
+          attachments: [
+            expect.objectContaining({ attributeId: 'attr-brand', required: true, sortOrder: 1 }),
+            expect.objectContaining({ attributeId: 'attr-storage', required: false, sortOrder: 2 }),
+          ],
         }),
       );
       expect(screen.getByText('Phones & Tablets')).toBeInTheDocument();
+    });
+
+    // Switch to Specification Library sub-view and edit Storage options
+    categoriesResponse = [seededSystemCategory, createdPhonesCat];
+    fireEvent.click(screen.getByRole('button', { name: /Specification Library/i }));
+    expect(
+      await screen.findByRole('heading', { name: 'Specification Library (2)' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit specification Storage' }));
+    fireEvent.change(screen.getByLabelText(/Options/i), {
+      target: { value: '64GB, 128GB, 256GB' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Specification' }));
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        '/admin/marketplace/attributes/attr-storage',
+        expect.objectContaining({
+          options: ['64GB', '128GB', '256GB'],
+        }),
+      );
     });
   });
 

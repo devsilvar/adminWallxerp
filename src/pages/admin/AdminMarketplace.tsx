@@ -31,13 +31,19 @@ import PaginationBar from './shared/Pagination.tsx';
 import { Panel, PanelEmpty } from './shared/Panel.tsx';
 import StatusPill, { type Tone } from './shared/StatusPill.tsx';
 import { formatNaira, formatStamp, timeAgo } from './shared/format.ts';
+import SegmentedControl from './shared/SegmentedControl.tsx';
 import { MarketplaceCategoriesSection } from '@/components/admin/MarketplaceCategoriesSection.tsx';
+import { MarketplaceAttributesSection } from '@/components/admin/MarketplaceAttributesSection.tsx';
 import { MarketplaceCategoryModal } from '@/components/admin/MarketplaceCategoryModal.tsx';
+import { MarketplaceAttributeModal } from '@/components/admin/MarketplaceAttributeModal.tsx';
 import {
   FALLBACK_MARKETPLACE_CATEGORIES,
+  createAdminMarketplaceAttribute,
   createAdminMarketplaceCategory,
+  listAdminMarketplaceAttributes,
   listAdminMarketplaceCategories,
   resolveCategoryLabel,
+  updateAdminMarketplaceAttribute,
   updateAdminMarketplaceCategory,
 } from '@/services/marketplaceCategories.ts';
 import type {
@@ -45,7 +51,10 @@ import type {
   AdminMarketplaceProduct,
   AdminProductListingStatus,
   AdminSlotPurchase,
+  CreateMarketplaceAttributePayload,
   CreateMarketplaceCategoryPayload,
+  MarketplaceAttributeItem,
+  UpdateMarketplaceAttributePayload,
   UpdateMarketplaceCategoryPayload,
 } from '@/types/index.ts';
 
@@ -161,7 +170,8 @@ export default function AdminMarketplace() {
   const [approvingSlotId, setApprovingSlotId] = useState<string | null>(null);
   const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
 
-  // Admin Categories State
+  // Admin Categories & Specification Library State
+  const [categoriesSubTab, setCategoriesSubTab] = useState<'categories' | 'library'>('categories');
   const [adminCategories, setAdminCategories] = useState<AdminMarketplaceCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
@@ -169,6 +179,14 @@ export default function AdminMarketplace() {
   const [editingCategory, setEditingCategory] = useState<AdminMarketplaceCategory | null>(null);
   const [isSubmittingCategory, setIsSubmittingCategory] = useState<boolean>(false);
   const [togglingCategoryId, setTogglingCategoryId] = useState<string | null>(null);
+
+  const [adminAttributes, setAdminAttributes] = useState<MarketplaceAttributeItem[]>([]);
+  const [attributesLoading, setAttributesLoading] = useState<boolean>(true);
+  const [attributesError, setAttributesError] = useState<string | null>(null);
+  const [isAttributeModalOpen, setIsAttributeModalOpen] = useState<boolean>(false);
+  const [editingAttribute, setEditingAttribute] = useState<MarketplaceAttributeItem | null>(null);
+  const [isSubmittingAttribute, setIsSubmittingAttribute] = useState<boolean>(false);
+  const [togglingAttributeId, setTogglingAttributeId] = useState<string | null>(null);
 
   function getErrorMessage(err: unknown, fallback: string): string {
     if (err && typeof err === 'object' && 'response' in err) {
@@ -280,6 +298,19 @@ export default function AdminMarketplace() {
     }
   };
 
+  const fetchAdminAttributes = async () => {
+    setAttributesLoading(true);
+    setAttributesError(null);
+    try {
+      const items = await listAdminMarketplaceAttributes();
+      setAdminAttributes(items);
+    } catch (err: unknown) {
+      setAttributesError(getErrorMessage(err, 'Failed to load specification library'));
+    } finally {
+      setAttributesLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === 'slots') {
       fetchSlotPurchases();
@@ -291,26 +322,34 @@ export default function AdminMarketplace() {
 
   useEffect(() => {
     let active = true;
-    const loadInitialCategories = async () => {
-      try {
-        const items = await listAdminMarketplaceCategories();
-        if (active) {
-          setAdminCategories(items);
-          setCategoriesError(null);
-        }
-      } catch (err: unknown) {
-        if (active) {
-          setCategoriesError(
-            getErrorMessage(err, 'Failed to load marketplace categories'),
-          );
-        }
-      } finally {
-        if (active) {
-          setCategoriesLoading(false);
-        }
+    const loadInitialTaxonomy = async () => {
+      const [catResult, attrResult] = await Promise.allSettled([
+        listAdminMarketplaceCategories(),
+        listAdminMarketplaceAttributes(),
+      ]);
+      if (!active) return;
+
+      if (catResult.status === 'fulfilled') {
+        setAdminCategories(catResult.value);
+        setCategoriesError(null);
+      } else {
+        setCategoriesError(
+          getErrorMessage(catResult.reason, 'Failed to load marketplace categories'),
+        );
       }
+      setCategoriesLoading(false);
+
+      if (attrResult.status === 'fulfilled') {
+        setAdminAttributes(attrResult.value);
+        setAttributesError(null);
+      } else {
+        setAttributesError(
+          getErrorMessage(attrResult.reason, 'Failed to load specification library'),
+        );
+      }
+      setAttributesLoading(false);
     };
-    void loadInitialCategories();
+    void loadInitialTaxonomy();
     return () => {
       active = false;
     };
@@ -337,6 +376,7 @@ export default function AdminMarketplace() {
       );
       toast.success(`Category "${created.label}" created`);
       setIsCategoryModalOpen(false);
+      void fetchAdminAttributes();
     } catch (err: unknown) {
       const msg = getErrorMessage(err, 'Failed to create category');
       toast.error(msg);
@@ -360,6 +400,7 @@ export default function AdminMarketplace() {
       );
       toast.success(`Category "${updated.label}" updated`);
       setIsCategoryModalOpen(false);
+      void fetchAdminAttributes();
     } catch (err: unknown) {
       const msg = getErrorMessage(err, 'Failed to update category');
       toast.error(msg);
@@ -386,6 +427,106 @@ export default function AdminMarketplace() {
       toast.error(getErrorMessage(err, 'Failed to update category status'));
     } finally {
       setTogglingCategoryId(null);
+    }
+  };
+
+  const handleOpenCreateAttribute = () => {
+    setEditingAttribute(null);
+    setIsAttributeModalOpen(true);
+  };
+
+  const handleOpenEditAttribute = (attr: MarketplaceAttributeItem) => {
+    setEditingAttribute(attr);
+    setIsAttributeModalOpen(true);
+  };
+
+  const createAttributeAndSync = async (
+    payload: CreateMarketplaceAttributePayload,
+  ): Promise<MarketplaceAttributeItem> => {
+    const created = await createAdminMarketplaceAttribute(payload);
+    setAdminAttributes((prev) =>
+      [...prev, created].sort(
+        (a, b) => Number(b.isActive) - Number(a.isActive) || a.label.localeCompare(b.label),
+      ),
+    );
+    toast.success(`Specification "${created.label}" created`);
+    return created;
+  };
+
+  const handleCreateAttribute = async (
+    payload: CreateMarketplaceAttributePayload,
+  ) => {
+    setIsSubmittingAttribute(true);
+    try {
+      await createAttributeAndSync(payload);
+      setIsAttributeModalOpen(false);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Failed to create specification');
+      toast.error(msg);
+      throw new Error(msg);
+    } finally {
+      setIsSubmittingAttribute(false);
+    }
+  };
+
+  const handleCreateAttributeInline = async (
+    payload: CreateMarketplaceAttributePayload,
+  ): Promise<MarketplaceAttributeItem> => {
+    try {
+      return await createAttributeAndSync(payload);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Failed to create specification');
+      toast.error(msg);
+      throw new Error(msg);
+    }
+  };
+
+  const handleUpdateAttribute = async (
+    id: string,
+    patch: UpdateMarketplaceAttributePayload,
+  ) => {
+    setIsSubmittingAttribute(true);
+    try {
+      const updated = await updateAdminMarketplaceAttribute(id, patch);
+      setAdminAttributes((prev) =>
+        prev
+          .map((item) => (item.id === id ? updated : item))
+          .sort(
+            (a, b) => Number(b.isActive) - Number(a.isActive) || a.label.localeCompare(b.label),
+          ),
+      );
+      toast.success(`Specification "${updated.label}" updated`);
+      setIsAttributeModalOpen(false);
+      void fetchAdminCategories();
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Failed to update specification');
+      toast.error(msg);
+      throw new Error(msg);
+    } finally {
+      setIsSubmittingAttribute(false);
+    }
+  };
+
+  const handleToggleArchiveAttribute = async (attr: MarketplaceAttributeItem) => {
+    setTogglingAttributeId(attr.id);
+    try {
+      const updated = await updateAdminMarketplaceAttribute(attr.id, {
+        isActive: !attr.isActive,
+      });
+      setAdminAttributes((prev) =>
+        prev
+          .map((item) => (item.id === attr.id ? updated : item))
+          .sort(
+            (a, b) => Number(b.isActive) - Number(a.isActive) || a.label.localeCompare(b.label),
+          ),
+      );
+      toast.success(
+        `Specification "${updated.label}" ${updated.isActive ? 'restored' : 'archived'}`,
+      );
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to update specification status'));
+    } finally {
+      setTogglingAttributeId(null);
     }
   };
 
@@ -767,20 +908,49 @@ export default function AdminMarketplace() {
       </div>
 
       {activeTab === 'categories' && (
-        <MarketplaceCategoriesSection
-          categories={adminCategories}
-          loading={categoriesLoading}
-          error={categoriesError}
-          togglingId={togglingCategoryId}
-          onRetry={() => {
-            void fetchAdminCategories();
-          }}
-          onOpenCreate={handleOpenCreateCategory}
-          onOpenEdit={handleOpenEditCategory}
-          onToggleActive={(cat) => {
-            void handleToggleCategoryActive(cat);
-          }}
-        />
+        <div className="space-y-3">
+          <SegmentedControl
+            label="Manage"
+            value={categoriesSubTab}
+            onChange={setCategoriesSubTab}
+            options={[
+              { value: 'categories', label: `Categories (${adminCategories.length})` },
+              { value: 'library', label: `Specification Library (${adminAttributes.length})` },
+            ]}
+          />
+
+          {categoriesSubTab === 'categories' ? (
+            <MarketplaceCategoriesSection
+              categories={adminCategories}
+              loading={categoriesLoading}
+              error={categoriesError}
+              togglingId={togglingCategoryId}
+              onRetry={() => {
+                void fetchAdminCategories();
+              }}
+              onOpenCreate={handleOpenCreateCategory}
+              onOpenEdit={handleOpenEditCategory}
+              onToggleActive={(cat) => {
+                void handleToggleCategoryActive(cat);
+              }}
+            />
+          ) : (
+            <MarketplaceAttributesSection
+              attributes={adminAttributes}
+              loading={attributesLoading}
+              error={attributesError}
+              togglingId={togglingAttributeId}
+              onRetry={() => {
+                void fetchAdminAttributes();
+              }}
+              onOpenCreate={handleOpenCreateAttribute}
+              onOpenEdit={handleOpenEditAttribute}
+              onToggleArchive={(attr) => {
+                void handleToggleArchiveAttribute(attr);
+              }}
+            />
+          )}
+        </div>
       )}
 
       {activeTab !== 'categories' && activeTab !== 'slots' && (
@@ -1770,9 +1940,21 @@ export default function AdminMarketplace() {
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
         category={editingCategory}
+        attributes={adminAttributes}
         submitting={isSubmittingCategory}
         onCreate={handleCreateCategory}
         onUpdate={handleUpdateCategory}
+        onCreateAttribute={handleCreateAttributeInline}
+      />
+
+      <MarketplaceAttributeModal
+        isOpen={isAttributeModalOpen}
+        onClose={() => setIsAttributeModalOpen(false)}
+        attribute={editingAttribute}
+        categories={adminCategories}
+        submitting={isSubmittingAttribute}
+        onCreate={handleCreateAttribute}
+        onUpdate={handleUpdateAttribute}
       />
     </div>
   );

@@ -1,38 +1,27 @@
 import { Trash2 } from 'lucide-react';
 
+import type { AttributeDraftRow } from '@/services/marketplaceCategories.ts';
 import type { AttributeFieldType } from '@/types/index.ts';
 
-export type AttributeDraftRow = {
-  localId: string;
-  key: string;
-  label: string;
-  type: AttributeFieldType;
-  required: boolean;
-  integer: boolean;
-  minRaw: string;
-  maxRaw: string;
-  maxLengthRaw: string;
-  optionsRaw: string;
-  placeholder: string;
-  defaultValueRaw: string;
-  filterable: boolean;
-};
-
 type AttributeDefinitionRowProps = {
-  index: number;
+  index?: number;
   row: AttributeDraftRow;
   disabled: boolean;
+  lockKeyAndType?: boolean;
+  hideHeaderRemove?: boolean;
   onChange: (next: AttributeDraftRow) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 };
 
 /**
- * Single specification field builder row used inside MarketplaceCategoryModal.
+ * Shared specification field editor reused by MarketplaceAttributeModal and inline category creation.
  */
 export function AttributeDefinitionRow({
-  index,
+  index = 0,
   row,
   disabled,
+  lockKeyAndType = false,
+  hideHeaderRemove = false,
   onChange,
   onRemove,
 }: AttributeDefinitionRowProps) {
@@ -40,24 +29,29 @@ export function AttributeDefinitionRow({
   const update = (patch: Partial<AttributeDraftRow>) =>
     onChange({ ...row, ...patch });
 
+  const keyDisabled = disabled || lockKeyAndType;
+  const typeDisabled = disabled || lockKeyAndType;
+
   return (
     <div className='rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2.5'>
-      <div className='flex items-center justify-between gap-2'>
-        <span className='text-xs font-semibold text-gray-700'>
-          Specification #{index + 1}
-        </span>
-        {!disabled && (
-          <button
-            type='button'
-            onClick={onRemove}
-            aria-label={`Remove specification ${row.label || row.key || index + 1}`}
-            className='inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 transition-colors'
-          >
-            <Trash2 className='h-3.5 w-3.5' />
-            <span>Remove</span>
-          </button>
-        )}
-      </div>
+      {!hideHeaderRemove && (
+        <div className='flex items-center justify-between gap-2'>
+          <span className='text-xs font-semibold text-gray-700'>
+            Specification #{index + 1}
+          </span>
+          {!disabled && onRemove && (
+            <button
+              type='button'
+              onClick={onRemove}
+              aria-label={`Remove specification ${row.label || row.key || index + 1}`}
+              className='inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 transition-colors'
+            >
+              <Trash2 className='h-3.5 w-3.5' />
+              <span>Remove</span>
+            </button>
+          )}
+        </div>
+      )}
 
       <div className='grid grid-cols-1 sm:grid-cols-3 gap-2.5'>
         <div>
@@ -89,10 +83,10 @@ export function AttributeDefinitionRow({
             id={`${prefix}-key`}
             type='text'
             value={row.key}
-            disabled={disabled}
+            disabled={keyDisabled}
             onChange={(e) => update({ key: e.target.value })}
             placeholder='e.g. brand'
-            className='w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100'
+            className='w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:text-gray-500'
           />
         </div>
 
@@ -106,14 +100,14 @@ export function AttributeDefinitionRow({
           <select
             id={`${prefix}-type`}
             value={row.type}
-            disabled={disabled}
+            disabled={typeDisabled}
             onChange={(e) =>
               update({
                 type: e.target.value as AttributeFieldType,
                 defaultValueRaw: '',
               })
             }
-            className='w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100'
+            className='w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:text-gray-500'
           >
             <option value='text'>Text</option>
             <option value='number'>Number</option>
@@ -122,6 +116,12 @@ export function AttributeDefinitionRow({
           </select>
         </div>
       </div>
+
+      {lockKeyAndType && (
+        <p className='text-[11px] text-gray-500'>
+          Field key and type are locked once created so existing seller listings stay valid.
+        </p>
+      )}
 
       {row.type === 'text' && (
         <div className='grid grid-cols-1 sm:grid-cols-3 gap-2.5'>
@@ -136,7 +136,7 @@ export function AttributeDefinitionRow({
               id={`${prefix}-maxLength`}
               type='number'
               min={1}
-              max={500}
+              max={1000}
               value={row.maxLengthRaw}
               disabled={disabled}
               onChange={(e) => update({ maxLengthRaw: e.target.value })}
@@ -330,7 +330,7 @@ export function AttributeDefinitionRow({
             onChange={(e) => update({ required: e.target.checked })}
             className='h-3.5 w-3.5 rounded text-purple-600'
           />
-          <span>Required</span>
+          <span>Required by default</span>
         </label>
 
         <label
@@ -345,7 +345,7 @@ export function AttributeDefinitionRow({
             onChange={(e) => update({ filterable: e.target.checked })}
             className='h-3.5 w-3.5 rounded text-purple-600'
           />
-          <span>Filterable</span>
+          <span>Filterable by default</span>
         </label>
 
         {row.type === 'number' && (

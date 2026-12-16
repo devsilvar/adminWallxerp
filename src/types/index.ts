@@ -1659,6 +1659,89 @@ export interface AttributeDefinition {
   sortOrder: number;
 }
 
+export interface AttachedCategorySummary {
+  id: string;
+  slug: string;
+  label: string;
+  isSystem: boolean;
+}
+
+export interface MarketplaceAttributeItem {
+  id: string;
+  key: string;
+  label: string;
+  type: AttributeFieldType;
+  required: boolean;
+  integer: boolean | null;
+  min: number | null;
+  max: number | null;
+  maxLength: number | null;
+  options: string[] | null;
+  placeholder: string | null;
+  defaultValue: string | number | boolean | null;
+  filterable: boolean;
+  isActive: boolean;
+  attachedCategories: AttachedCategorySummary[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateMarketplaceAttributePayload {
+  key: string;
+  label: string;
+  type: AttributeFieldType;
+  required?: boolean;
+  integer?: boolean;
+  min?: number;
+  max?: number;
+  maxLength?: number;
+  options?: string[];
+  placeholder?: string | null;
+  defaultValue?: string | number | boolean | null;
+  filterable?: boolean;
+}
+
+export interface UpdateMarketplaceAttributePayload {
+  label?: string;
+  required?: boolean;
+  integer?: boolean | null;
+  min?: number | null;
+  max?: number | null;
+  maxLength?: number | null;
+  options?: string[] | null;
+  placeholder?: string | null;
+  defaultValue?: string | number | boolean | null;
+  filterable?: boolean;
+  isActive?: boolean;
+}
+
+export interface CategoryAttributeAttachmentView {
+  attributeId: string;
+  key: string;
+  required: boolean;
+  requiredOverride: boolean | null;
+  labelOverride: string | null;
+  placeholderOverride: string | null;
+  filterableOverride: boolean | null;
+  sortOrder: number;
+  specLabel: string;
+  specType: AttributeFieldType;
+  specRequired: boolean;
+  specPlaceholder: string | null;
+  specFilterable: boolean;
+  specOptions?: string[];
+  specIsActive: boolean;
+}
+
+export interface CategoryAttributeAttachmentInput {
+  attributeId: string;
+  required?: boolean | null;
+  labelOverride?: string | null;
+  placeholderOverride?: string | null;
+  filterableOverride?: boolean | null;
+  sortOrder?: number;
+}
+
 export interface AdminMarketplaceCategory {
   id: string;
   slug: string;
@@ -1666,6 +1749,7 @@ export interface AdminMarketplaceCategory {
   description: string | null;
   defaultProductType: 'physical' | 'service' | null;
   attributeDefinitions: AttributeDefinition[];
+  attachments?: CategoryAttributeAttachmentView[];
   sortOrder: number;
   isActive: boolean;
   isSystem: boolean;
@@ -1679,7 +1763,7 @@ export interface CreateMarketplaceCategoryPayload {
   label: string;
   description?: string | null;
   defaultProductType?: 'physical' | 'service' | null;
-  attributeDefinitions: AttributeDefinition[];
+  attachments: CategoryAttributeAttachmentInput[];
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -1688,7 +1772,7 @@ export interface UpdateMarketplaceCategoryPayload {
   label?: string;
   description?: string | null;
   defaultProductType?: 'physical' | 'service' | null;
-  attributeDefinitions?: AttributeDefinition[];
+  attachments?: CategoryAttributeAttachmentInput[];
   sortOrder?: number;
   isActive?: boolean;
 }

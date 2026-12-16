@@ -112,10 +112,10 @@ export function MarketplaceCategoriesSection({
                   <span>
                     {cat.productCount} listing{cat.productCount === 1 ? '' : 's'}
                   </span>
-                  {cat.attributeDefinitions.length > 0 && (
+                  {(cat.attributeDefinitions ?? []).length > 0 && (
                     <>
                       <span>•</span>
-                      {cat.attributeDefinitions.map((def) => (
+                      {(cat.attributeDefinitions ?? []).map((def) => (
                         <span
                           key={def.key}
                           className='rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] text-gray-700'

@@ -1,24 +1,32 @@
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle, Info, Plus, Tags } from 'lucide-react';
+import { AlertTriangle, Info, Tags } from 'lucide-react';
 
 import Button from '@/components/ui/Button.tsx';
 import Modal from '@/components/ui/Modal.tsx';
+import { AttributeDefinitionRow } from '@/components/admin/AttributeDefinitionRow.tsx';
 import {
-  AttributeDefinitionRow,
+  createEmptyAttributeDraft,
+  suggestAttributeKey,
+  validateAttributeDraft,
   type AttributeDraftRow,
-} from '@/components/admin/AttributeDefinitionRow.tsx';
+} from '@/services/marketplaceCategories.ts';
+import {
+  SpecMultiSelectPicker,
+  type DraftCategoryAttachment,
+} from '@/components/admin/SpecMultiSelectPicker.tsx';
 import type {
   AdminMarketplaceCategory,
   AttributeDefinition,
+  CategoryAttributeAttachmentInput,
+  CategoryAttributeAttachmentView,
+  CreateMarketplaceAttributePayload,
   CreateMarketplaceCategoryPayload,
+  MarketplaceAttributeItem,
   UpdateMarketplaceCategoryPayload,
 } from '@/types/index.ts';
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ATTR_KEY_REGEX = /^[a-z][a-zA-Z0-9_]*$/;
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_DEFINITIONS_PER_CATEGORY = 20;
-
 const FORM_ID = 'admin-marketplace-category-form';
 
 function suggestSlug(label: string): string {
@@ -30,197 +38,89 @@ function suggestSlug(label: string): string {
     .slice(0, 40);
 }
 
-function toDraftRows(defs: AttributeDefinition[]): AttributeDraftRow[] {
-  return [...defs]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((def, idx) => ({
-      localId: `${def.key}-${idx}`,
-      key: def.key,
-      label: def.label,
-      type: def.type,
-      required: def.required,
-      integer: Boolean(def.integer),
-      minRaw: def.min !== undefined ? String(def.min) : '',
-      maxRaw: def.max !== undefined ? String(def.max) : '',
-      maxLengthRaw: def.maxLength !== undefined ? String(def.maxLength) : '',
-      optionsRaw: Array.isArray(def.options) ? def.options.join(', ') : '',
-      placeholder: def.placeholder ?? '',
-      defaultValueRaw:
-        def.defaultValue !== undefined ? String(def.defaultValue) : '',
-      filterable: def.filterable,
-    }));
-}
-
-function createEmptyDraftRow(seq: number): AttributeDraftRow {
+function attachmentViewToDraft(
+  att: CategoryAttributeAttachmentView,
+): DraftCategoryAttachment {
   return {
-    localId: `new-${Date.now()}-${seq}`,
-    key: '',
-    label: '',
-    type: 'text',
-    required: false,
-    integer: false,
-    minRaw: '',
-    maxRaw: '',
-    maxLengthRaw: '',
-    optionsRaw: '',
-    placeholder: '',
-    defaultValueRaw: '',
-    filterable: false,
+    attributeId: att.attributeId,
+    key: att.key,
+    specLabel: att.specLabel,
+    specType: att.specType,
+    specPlaceholder: att.specPlaceholder,
+    specOptions: att.specOptions ?? null,
+    required: att.required,
+    filterable: att.filterableOverride ?? att.specFilterable,
+    labelOverride: att.labelOverride ?? '',
+    placeholderOverride: att.placeholderOverride ?? '',
   };
 }
 
-function parseOptionalNumber(
-  raw: string,
-  fieldLabel: string,
-): { value?: number; error?: string } {
-  const trimmed = raw.trim();
-  if (!trimmed) return {};
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed)) {
-    return { error: `${fieldLabel} must be a valid finite number` };
+function deriveInitialAttachments(
+  category: AdminMarketplaceCategory | null,
+  library: MarketplaceAttributeItem[],
+): DraftCategoryAttachment[] {
+  if (!category) return [];
+  if (Array.isArray(category.attachments)) {
+    return [...category.attachments]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map(attachmentViewToDraft);
   }
-  return { value: parsed };
-}
-
-function validateAndSerializeRows(rows: AttributeDraftRow[]): {
-  definitions?: AttributeDefinition[];
-  error?: string;
-} {
-  if (rows.length > MAX_DEFINITIONS_PER_CATEGORY) {
-    return {
-      error: `A category can define at most ${MAX_DEFINITIONS_PER_CATEGORY} attributes`,
-    };
+  const byKey = new Map(library.map((item) => [item.key, item]));
+  const matched: DraftCategoryAttachment[] = [];
+  const defs = [...(category.attributeDefinitions ?? [])].sort(
+    (a: AttributeDefinition, b: AttributeDefinition) => a.sortOrder - b.sortOrder,
+  );
+  for (const def of defs) {
+    const spec = byKey.get(def.key);
+    if (!spec) continue;
+    matched.push({
+      attributeId: spec.id,
+      key: spec.key,
+      specLabel: spec.label,
+      specType: spec.type,
+      specPlaceholder: spec.placeholder,
+      specOptions: spec.options,
+      required: def.required,
+      filterable: def.filterable,
+      labelOverride: def.label !== spec.label ? def.label : '',
+      placeholderOverride:
+        def.placeholder && def.placeholder !== spec.placeholder
+          ? def.placeholder
+          : '',
+    });
   }
-
-  const seenKeys = new Set<string>();
-  const definitions: AttributeDefinition[] = [];
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    const key = row.key.trim();
-    const label = row.label.trim();
-
-    if (!key || !ATTR_KEY_REGEX.test(key) || FORBIDDEN_KEYS.has(key)) {
-      return {
-        error: `Specification #${i + 1}: key must start with a lowercase letter and contain only letters, digits, or underscores`,
-      };
-    }
-    if (seenKeys.has(key)) {
-      return { error: `Duplicate attribute key "${key}"` };
-    }
-    seenKeys.add(key);
-
-    if (!label) {
-      return { error: `Specification #${i + 1}: display label is required` };
-    }
-
-    const def: AttributeDefinition = {
-      key,
-      label,
-      type: row.type,
-      required: row.required,
-      filterable: row.filterable,
-      sortOrder: i + 1,
-      ...(row.placeholder.trim() ? { placeholder: row.placeholder.trim() } : {}),
-    };
-
-    if (row.type === 'text') {
-      const parsedLen = parseOptionalNumber(row.maxLengthRaw, `${label} max length`);
-      if (parsedLen.error) return { error: parsedLen.error };
-      if (parsedLen.value !== undefined) {
-        if (!Number.isInteger(parsedLen.value) || parsedLen.value < 1 || parsedLen.value > 500) {
-          return { error: `${label}: max length must be an integer between 1 and 500` };
-        }
-        def.maxLength = parsedLen.value;
-      }
-      const trimmedDefault = row.defaultValueRaw.trim();
-      if (trimmedDefault) {
-        const effectiveMax = def.maxLength ?? 100;
-        if (trimmedDefault.length > effectiveMax) {
-          return { error: `${label}: default value cannot exceed ${effectiveMax} characters` };
-        }
-        def.defaultValue = trimmedDefault;
-      }
-    } else if (row.type === 'number') {
-      def.integer = row.integer;
-      const minRes = parseOptionalNumber(row.minRaw, `${label} min`);
-      if (minRes.error) return { error: minRes.error };
-      const maxRes = parseOptionalNumber(row.maxRaw, `${label} max`);
-      if (maxRes.error) return { error: maxRes.error };
-      if (minRes.value !== undefined && maxRes.value !== undefined && minRes.value > maxRes.value) {
-        return { error: `${label}: minimum value cannot exceed maximum value` };
-      }
-      if (minRes.value !== undefined) def.min = minRes.value;
-      if (maxRes.value !== undefined) def.max = maxRes.value;
-
-      const defaultNumRes = parseOptionalNumber(row.defaultValueRaw, `${label} default value`);
-      if (defaultNumRes.error) return { error: defaultNumRes.error };
-      if (defaultNumRes.value !== undefined) {
-        if (def.integer && !Number.isInteger(defaultNumRes.value)) {
-          return { error: `${label}: default value must be a whole number` };
-        }
-        if (def.min !== undefined && defaultNumRes.value < def.min) {
-          return { error: `${label}: default value cannot be less than ${def.min}` };
-        }
-        if (def.max !== undefined && defaultNumRes.value > def.max) {
-          return { error: `${label}: default value cannot exceed ${def.max}` };
-        }
-        def.defaultValue = defaultNumRes.value;
-      }
-    } else if (row.type === 'select') {
-      const options = Array.from(
-        new Set(
-          row.optionsRaw
-            .split(',')
-            .map((opt) => opt.trim())
-            .filter(Boolean),
-        ),
-      );
-      if (options.length < 2 || options.length > 30) {
-        return { error: `${label}: select fields require between 2 and 30 unique options` };
-      }
-      if (options.some((opt) => opt.length > 50)) {
-        return { error: `${label}: select options cannot exceed 50 characters` };
-      }
-      def.options = options;
-      if (row.defaultValueRaw.trim()) {
-        const defaultOpt = row.defaultValueRaw.trim();
-        if (!options.includes(defaultOpt)) {
-          return { error: `${label}: default value "${defaultOpt}" must match one of the options` };
-        }
-        def.defaultValue = defaultOpt;
-      }
-    } else if (row.type === 'boolean') {
-      if (row.defaultValueRaw === 'true') def.defaultValue = true;
-      else if (row.defaultValueRaw === 'false') def.defaultValue = false;
-    }
-
-    definitions.push(def);
-  }
-
-  return { definitions };
+  return matched;
 }
 
 type MarketplaceCategoryModalProps = {
   isOpen: boolean;
   onClose: () => void;
   category: AdminMarketplaceCategory | null;
+  attributes?: MarketplaceAttributeItem[];
   submitting: boolean;
   onCreate: (payload: CreateMarketplaceCategoryPayload) => Promise<void>;
-  onUpdate: (id: string, patch: UpdateMarketplaceCategoryPayload) => Promise<void>;
+  onUpdate: (
+    id: string,
+    patch: UpdateMarketplaceCategoryPayload,
+  ) => Promise<void>;
+  onCreateAttribute?: (
+    payload: CreateMarketplaceAttributePayload,
+  ) => Promise<MarketplaceAttributeItem>;
 };
 
 /**
- * Create/Edit modal for admin-managed marketplace categories and specification
- * definitions. Enforces immutable slugs and read-only system definitions.
+ * Create/Edit modal for marketplace categories using the shared Specification Library
+ * multi-select picker and per-category overrides.
  */
 export function MarketplaceCategoryModal({
   isOpen,
   onClose,
   category,
+  attributes = [],
   submitting,
   onCreate,
   onUpdate,
+  onCreateAttribute,
 }: MarketplaceCategoryModalProps) {
   if (!isOpen) return null;
 
@@ -229,9 +129,11 @@ export function MarketplaceCategoryModal({
       key={category?.id ?? 'create'}
       onClose={onClose}
       category={category}
+      attributes={attributes}
       submitting={submitting}
       onCreate={onCreate}
       onUpdate={onUpdate}
+      onCreateAttribute={onCreateAttribute}
     />
   );
 }
@@ -239,45 +141,182 @@ export function MarketplaceCategoryModal({
 function MarketplaceCategoryModalContent({
   onClose,
   category,
+  attributes = [],
   submitting,
   onCreate,
   onUpdate,
+  onCreateAttribute,
 }: Omit<MarketplaceCategoryModalProps, 'isOpen'>) {
   const isEditing = Boolean(category);
-  const isSystemLocked = Boolean(category?.isSystem);
+  const isIdentityLocked = Boolean(category?.isSystem);
 
   const [label, setLabel] = useState(category?.label ?? '');
   const [slug, setSlug] = useState(category?.slug ?? '');
   const [slugEdited, setSlugEdited] = useState(Boolean(category));
   const [description, setDescription] = useState(category?.description ?? '');
-  const [defaultProductType, setDefaultProductType] = useState<'' | 'physical' | 'service'>(
-    category?.defaultProductType ?? '',
-  );
+  const [defaultProductType, setDefaultProductType] = useState<
+    '' | 'physical' | 'service'
+  >(category?.defaultProductType ?? '');
   const [sortOrderRaw, setSortOrderRaw] = useState(
     category ? String(category.sortOrder) : '10',
   );
   const [isActive, setIsActive] = useState(category?.isActive ?? true);
-  const [rows, setRows] = useState<AttributeDraftRow[]>(() =>
-    category ? toDraftRows(category.attributeDefinitions) : [],
-  );
-  const [rowCounter, setRowCounter] = useState(1);
+  const [selectedAttachments, setSelectedAttachments] = useState<
+    DraftCategoryAttachment[]
+  >(() => deriveInitialAttachments(category, attributes));
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Inline "+ New Specific" panel state (no nested modal or form tags)
+  const [isNewSpecOpen, setIsNewSpecOpen] = useState(false);
+  const [newSpecDraft, setNewSpecDraft] = useState<AttributeDraftRow>(() =>
+    createEmptyAttributeDraft('inline-new-spec'),
+  );
+  const [newSpecKeyEdited, setNewSpecKeyEdited] = useState(false);
+  const [newSpecError, setNewSpecError] = useState<string | null>(null);
+  const [isCreatingSpec, setIsCreatingSpec] = useState(false);
+
   const handleLabelChange = (nextLabel: string) => {
+    setFormError(null);
     setLabel(nextLabel);
     if (!isEditing && !slugEdited) {
       setSlug(suggestSlug(nextLabel));
     }
   };
 
-  const handleAddRow = () => {
-    if (rows.length >= MAX_DEFINITIONS_PER_CATEGORY) {
-      setFormError(`Maximum of ${MAX_DEFINITIONS_PER_CATEGORY} attribute definitions reached`);
+  const handleToggleSpec = (spec: MarketplaceAttributeItem) => {
+    setFormError(null);
+    setSelectedAttachments((prev) => {
+      const exists = prev.some((item) => item.attributeId === spec.id);
+      if (exists) {
+        return prev.filter((item) => item.attributeId !== spec.id);
+      }
+      if (prev.length >= MAX_DEFINITIONS_PER_CATEGORY) {
+        setFormError(
+          `Maximum of ${MAX_DEFINITIONS_PER_CATEGORY} specifications per category reached`,
+        );
+        return prev;
+      }
+      return [
+        ...prev,
+        {
+          attributeId: spec.id,
+          key: spec.key,
+          specLabel: spec.label,
+          specType: spec.type,
+          specPlaceholder: spec.placeholder,
+          specOptions: spec.options,
+          required: spec.required,
+          filterable: spec.filterable,
+          labelOverride: '',
+          placeholderOverride: '',
+        },
+      ];
+    });
+  };
+
+  const handleChangeAttachment = (
+    attributeId: string,
+    patch: Partial<
+      Pick<
+        DraftCategoryAttachment,
+        'required' | 'filterable' | 'labelOverride' | 'placeholderOverride'
+      >
+    >,
+  ) => {
+    setSelectedAttachments((prev) =>
+      prev.map((item) =>
+        item.attributeId === attributeId ? { ...item, ...patch } : item,
+      ),
+    );
+  };
+
+  const handleMoveAttachment = (index: number, direction: -1 | 1) => {
+    setSelectedAttachments((prev) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  };
+
+  const handleNewSpecDraftChange = (next: AttributeDraftRow) => {
+    if (next.key !== newSpecDraft.key) {
+      setNewSpecKeyEdited(true);
+    } else if (next.label !== newSpecDraft.label && !newSpecKeyEdited) {
+      setNewSpecDraft({ ...next, key: suggestAttributeKey(next.label) });
       return;
     }
-    setFormError(null);
-    setRows((prev) => [...prev, createEmptyDraftRow(rowCounter)]);
-    setRowCounter((c) => c + 1);
+    setNewSpecDraft(next);
+  };
+
+  const handleSaveInlineNewSpec = async () => {
+    if (!onCreateAttribute) return;
+    setNewSpecError(null);
+
+    const validated = validateAttributeDraft(newSpecDraft);
+    if (validated.error || !validated.definition) {
+      setNewSpecError(validated.error || 'Invalid specification definition');
+      return;
+    }
+
+    const def = validated.definition;
+    setIsCreatingSpec(true);
+    try {
+      const created = await onCreateAttribute({
+        key: def.key,
+        label: def.label,
+        type: def.type,
+        required: def.required,
+        filterable: def.filterable,
+        placeholder: def.placeholder ?? null,
+        ...(def.defaultValue !== undefined
+          ? { defaultValue: def.defaultValue }
+          : {}),
+        ...(def.integer !== undefined ? { integer: def.integer } : {}),
+        ...(def.min !== undefined ? { min: def.min } : {}),
+        ...(def.max !== undefined ? { max: def.max } : {}),
+        ...(def.maxLength !== undefined ? { maxLength: def.maxLength } : {}),
+        ...(def.options !== undefined ? { options: def.options } : {}),
+      });
+
+      setSelectedAttachments((prev) => {
+        if (
+          prev.some((item) => item.attributeId === created.id) ||
+          prev.length >= MAX_DEFINITIONS_PER_CATEGORY
+        ) {
+          return prev;
+        }
+        return [
+          ...prev,
+          {
+            attributeId: created.id,
+            key: created.key,
+            specLabel: created.label,
+            specType: created.type,
+            specPlaceholder: created.placeholder,
+            specOptions: created.options,
+            required: created.required,
+            filterable: created.filterable,
+            labelOverride: '',
+            placeholderOverride: '',
+          },
+        ];
+      });
+
+      setIsNewSpecOpen(false);
+      setNewSpecDraft(createEmptyAttributeDraft('inline-new-spec'));
+      setNewSpecKeyEdited(false);
+    } catch (err: unknown) {
+      setNewSpecError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to create specification',
+      );
+    } finally {
+      setIsCreatingSpec(false);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -290,8 +329,13 @@ function MarketplaceCategoryModalContent({
       setFormError('Category label must be between 2 and 80 characters');
       return;
     }
-    if (!isEditing && (!trimmedSlug || trimmedSlug.length > 40 || !SLUG_REGEX.test(trimmedSlug))) {
-      setFormError('Slug must use lowercase letters, numbers, and single hyphens (max 40 chars)');
+    if (
+      !isEditing &&
+      (!trimmedSlug || trimmedSlug.length > 40 || !SLUG_REGEX.test(trimmedSlug))
+    ) {
+      setFormError(
+        'Slug must use lowercase letters, numbers, and single hyphens (max 40 chars)',
+      );
       return;
     }
 
@@ -301,15 +345,22 @@ function MarketplaceCategoryModalContent({
       return;
     }
 
-    let serializedDefs: AttributeDefinition[] = [];
-    if (!isSystemLocked) {
-      const defRes = validateAndSerializeRows(rows);
-      if (defRes.error || !defRes.definitions) {
-        setFormError(defRes.error || 'Invalid attribute definition');
-        return;
-      }
-      serializedDefs = defRes.definitions;
+    if (selectedAttachments.length > MAX_DEFINITIONS_PER_CATEGORY) {
+      setFormError(
+        `A category can attach at most ${MAX_DEFINITIONS_PER_CATEGORY} specifications`,
+      );
+      return;
     }
+
+    const attachmentsPayload: CategoryAttributeAttachmentInput[] =
+      selectedAttachments.map((att, idx) => ({
+        attributeId: att.attributeId,
+        required: att.required,
+        filterableOverride: att.filterable,
+        labelOverride: att.labelOverride.trim() || null,
+        placeholderOverride: att.placeholderOverride.trim() || null,
+        sortOrder: idx + 1,
+      }));
 
     const normalizedDesc = description.trim() || null;
     const normalizedType = defaultProductType || null;
@@ -320,10 +371,10 @@ function MarketplaceCategoryModalContent({
           label: trimmedLabel,
           description: normalizedDesc,
           sortOrder,
-          ...(!isSystemLocked
+          attachments: attachmentsPayload,
+          ...(!isIdentityLocked
             ? {
                 defaultProductType: normalizedType,
-                attributeDefinitions: serializedDefs,
                 isActive,
               }
             : {}),
@@ -335,14 +386,16 @@ function MarketplaceCategoryModalContent({
           label: trimmedLabel,
           description: normalizedDesc,
           defaultProductType: normalizedType,
-          attributeDefinitions: serializedDefs,
+          attachments: attachmentsPayload,
           sortOrder,
           isActive,
         });
       }
     } catch (err: unknown) {
       setFormError(
-        err instanceof Error && err.message ? err.message : 'Failed to save category',
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to save category',
       );
     }
   };
@@ -353,16 +406,23 @@ function MarketplaceCategoryModalContent({
       onClose={onClose}
       dismissible={false}
       size='lg'
-      title={isEditing ? `Edit Category: ${category?.label}` : 'Add Marketplace Category'}
+      title={
+        isEditing ? `Edit Category: ${category?.label}` : 'Add Marketplace Category'
+      }
       subtitle={
         isEditing
           ? `Slug: ${category?.slug}`
-          : 'Define category metadata and specification filters for merchants.'
+          : 'Configure category details and select shared specifications for merchants.'
       }
       icon={<Tags className='h-5 w-5 text-purple-600' />}
       footer={
         <div className='flex w-full items-center justify-end gap-2'>
-          <Button type='button' variant='ghost' onClick={onClose} disabled={submitting}>
+          <Button
+            type='button'
+            variant='ghost'
+            onClick={onClose}
+            disabled={submitting}
+          >
             Cancel
           </Button>
           <Button
@@ -378,24 +438,24 @@ function MarketplaceCategoryModalContent({
       }
     >
       <form id={FORM_ID} onSubmit={handleSubmit} className='space-y-4'>
-        {isSystemLocked && (
+        {isIdentityLocked && (
           <div className='flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900'>
             <Info className='h-4 w-4 text-blue-600 mt-0.5 shrink-0' />
             <span>
-              Built-in system categories cannot be disabled, and their specification
-              definitions and default product type are locked to preserve schema parity.
-              You can update the display label, description, and sort order.
+              Built-in system categories cannot be disabled, and their slug and
+              default product type are locked. Attached specifications and overrides
+              remain editable subject to active-listing safety guards.
             </span>
           </div>
         )}
 
-        {isEditing && !isSystemLocked && (category?.productCount ?? 0) > 0 && (
+        {isEditing && (category?.productCount ?? 0) > 0 && (
           <div className='flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900'>
             <AlertTriangle className='h-4 w-4 text-amber-600 mt-0.5 shrink-0' />
             <span>
               {category?.productCount} existing listing
               {category?.productCount === 1 ? '' : 's'} currently use this category.
-              Changes to specifications take effect when merchants next edit or re-submit.
+              Detaching specs or making specs required is blocked while listings exist.
             </span>
           </div>
         )}
@@ -411,7 +471,10 @@ function MarketplaceCategoryModalContent({
 
         <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
           <div>
-            <label htmlFor='category-label-input' className='block text-xs font-medium text-gray-700 mb-1'>
+            <label
+              htmlFor='category-label-input'
+              className='block text-xs font-medium text-gray-700 mb-1'
+            >
               Category Label <span className='text-red-500'>*</span>
             </label>
             <input
@@ -426,7 +489,10 @@ function MarketplaceCategoryModalContent({
           </div>
 
           <div>
-            <label htmlFor='category-slug-input' className='block text-xs font-medium text-gray-700 mb-1'>
+            <label
+              htmlFor='category-slug-input'
+              className='block text-xs font-medium text-gray-700 mb-1'
+            >
               URL Slug <span className='text-red-500'>*</span>
             </label>
             <input
@@ -435,6 +501,7 @@ function MarketplaceCategoryModalContent({
               value={slug}
               disabled={isEditing}
               onChange={(e) => {
+                setFormError(null);
                 setSlugEdited(true);
                 setSlug(e.target.value);
               }}
@@ -451,7 +518,10 @@ function MarketplaceCategoryModalContent({
         </div>
 
         <div>
-          <label htmlFor='category-desc-input' className='block text-xs font-medium text-gray-700 mb-1'>
+          <label
+            htmlFor='category-desc-input'
+            className='block text-xs font-medium text-gray-700 mb-1'
+          >
             Description
           </label>
           <textarea
@@ -467,15 +537,20 @@ function MarketplaceCategoryModalContent({
 
         <div className='grid grid-cols-1 sm:grid-cols-3 gap-3 items-end'>
           <div>
-            <label htmlFor='category-type-select' className='block text-xs font-medium text-gray-700 mb-1'>
+            <label
+              htmlFor='category-type-select'
+              className='block text-xs font-medium text-gray-700 mb-1'
+            >
               Default Product Type
             </label>
             <select
               id='category-type-select'
               value={defaultProductType}
-              disabled={isSystemLocked}
+              disabled={isIdentityLocked}
               onChange={(e) =>
-                setDefaultProductType(e.target.value as '' | 'physical' | 'service')
+                setDefaultProductType(
+                  e.target.value as '' | 'physical' | 'service',
+                )
               }
               className='w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100'
             >
@@ -486,7 +561,10 @@ function MarketplaceCategoryModalContent({
           </div>
 
           <div>
-            <label htmlFor='category-sort-input' className='block text-xs font-medium text-gray-700 mb-1'>
+            <label
+              htmlFor='category-sort-input'
+              className='block text-xs font-medium text-gray-700 mb-1'
+            >
               Sort Order
             </label>
             <input
@@ -508,7 +586,7 @@ function MarketplaceCategoryModalContent({
               id='category-active-checkbox'
               type='checkbox'
               checked={isActive}
-              disabled={isSystemLocked}
+              disabled={isIdentityLocked}
               onChange={(e) => setIsActive(e.target.checked)}
               className='h-4 w-4 rounded text-purple-600'
             />
@@ -516,50 +594,88 @@ function MarketplaceCategoryModalContent({
           </label>
         </div>
 
-        <div className='border-t border-gray-200 pt-3 space-y-2.5'>
-          <div className='flex items-center justify-between'>
-            <div>
-              <h3 className='text-xs font-semibold uppercase tracking-wide text-gray-700'>
-                Specification Definitions ({rows.length})
-              </h3>
-              <p className='text-[11px] text-gray-500'>
-                Fields shown to merchants when listing items in this category.
-              </p>
+        {isNewSpecOpen && (
+          <div className='rounded-lg border border-purple-200 bg-purple-50/40 p-3 space-y-3'>
+            <div className='flex items-center justify-between gap-2'>
+              <span className='text-xs font-semibold text-purple-900'>
+                Create New Shared Specification
+              </span>
+              <button
+                type='button'
+                onClick={() => {
+                  setIsNewSpecOpen(false);
+                  setNewSpecError(null);
+                }}
+                disabled={isCreatingSpec}
+                className='text-xs text-gray-500 hover:text-gray-700'
+              >
+                Cancel
+              </button>
             </div>
-            {!isSystemLocked && (
-              <Button type='button' size='sm' variant='secondary' onClick={handleAddRow}>
-                <Plus className='h-3.5 w-3.5' />
-                <span>Add Specification</span>
-              </Button>
-            )}
-          </div>
 
-          {rows.length === 0 ? (
-            <p className='rounded-lg border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500'>
-              No required or structured fields defined. Merchants can add free-form
-              key/value specifications.
-            </p>
-          ) : (
-            <div className='space-y-2.5'>
-              {rows.map((row, idx) => (
-                <AttributeDefinitionRow
-                  key={row.localId}
-                  index={idx}
-                  row={row}
-                  disabled={isSystemLocked}
-                  onChange={(updatedRow) =>
-                    setRows((prev) =>
-                      prev.map((item, i) => (i === idx ? updatedRow : item)),
-                    )
-                  }
-                  onRemove={() =>
-                    setRows((prev) => prev.filter((_, i) => i !== idx))
-                  }
-                />
-              ))}
+            {newSpecError && (
+              <div
+                role='alert'
+                className='rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700'
+              >
+                {newSpecError}
+              </div>
+            )}
+
+            <AttributeDefinitionRow
+              row={newSpecDraft}
+              disabled={isCreatingSpec}
+              hideHeaderRemove
+              onChange={handleNewSpecDraftChange}
+            />
+
+            <div className='flex justify-end gap-2'>
+              <Button
+                type='button'
+                size='sm'
+                variant='secondary'
+                disabled={isCreatingSpec}
+                onClick={() => {
+                  setIsNewSpecOpen(false);
+                  setNewSpecError(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type='button'
+                size='sm'
+                variant='primary'
+                isLoading={isCreatingSpec}
+                disabled={isCreatingSpec}
+                onClick={() => {
+                  void handleSaveInlineNewSpec();
+                }}
+              >
+                Create &amp; Attach Specific
+              </Button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        <SpecMultiSelectPicker
+          attributes={attributes}
+          selected={selectedAttachments}
+          maxSelections={MAX_DEFINITIONS_PER_CATEGORY}
+          disabled={submitting}
+          onToggleSpec={handleToggleSpec}
+          onChangeAttachment={handleChangeAttachment}
+          onMoveAttachment={handleMoveAttachment}
+          onOpenCreateNewSpec={
+            onCreateAttribute
+              ? () => {
+                  setFormError(null);
+                  setNewSpecError(null);
+                  setIsNewSpecOpen(true);
+                }
+              : undefined
+          }
+        />
       </form>
     </Modal>
   );
