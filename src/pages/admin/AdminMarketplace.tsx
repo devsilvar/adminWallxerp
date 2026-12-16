@@ -31,10 +31,22 @@ import PaginationBar from './shared/Pagination.tsx';
 import { Panel, PanelEmpty } from './shared/Panel.tsx';
 import StatusPill, { type Tone } from './shared/StatusPill.tsx';
 import { formatNaira, formatStamp, timeAgo } from './shared/format.ts';
+import { MarketplaceCategoriesSection } from '@/components/admin/MarketplaceCategoriesSection.tsx';
+import { MarketplaceCategoryModal } from '@/components/admin/MarketplaceCategoryModal.tsx';
+import {
+  FALLBACK_MARKETPLACE_CATEGORIES,
+  createAdminMarketplaceCategory,
+  listAdminMarketplaceCategories,
+  resolveCategoryLabel,
+  updateAdminMarketplaceCategory,
+} from '@/services/marketplaceCategories.ts';
 import type {
+  AdminMarketplaceCategory,
   AdminMarketplaceProduct,
   AdminProductListingStatus,
   AdminSlotPurchase,
+  CreateMarketplaceCategoryPayload,
+  UpdateMarketplaceCategoryPayload,
 } from '@/types/index.ts';
 
 function stripAndDecodeDescription(raw: string, multiline: boolean): string {
@@ -80,7 +92,7 @@ function getSafeExternalUrl(rawUrl?: string | null): string | null {
   }
 }
 
-type QueueTab = 'pending_approval' | 'approved' | 'rejected' | 'archived' | 'slots';
+type QueueTab = 'pending_approval' | 'approved' | 'rejected' | 'archived' | 'slots' | 'categories';
 
 const TABS: Array<{ key: QueueTab; label: string; tone: Tone }> = [
   { key: 'pending_approval', label: 'Pending Review', tone: 'warning' },
@@ -88,18 +100,7 @@ const TABS: Array<{ key: QueueTab; label: string; tone: Tone }> = [
   { key: 'rejected', label: 'Rejected', tone: 'danger' },
   { key: 'archived', label: 'Taken Down / Archived', tone: 'neutral' },
   { key: 'slots', label: 'Slot Purchases', tone: 'info' },
-];
-
-const CATEGORIES = [
-  { value: 'all', label: 'All Categories' },
-  { value: 'fashion', label: 'Fashion & Apparel' },
-  { value: 'bags', label: 'Bags & Luggage' },
-  { value: 'electronics', label: 'Electronics & Gadgets' },
-  { value: 'furniture', label: 'Home & Furniture' },
-  { value: 'food', label: 'Food & Groceries' },
-  { value: 'books', label: 'Books & Stationery' },
-  { value: 'services', label: 'Professional Services' },
-  { value: 'other', label: 'Other Products' },
+  { key: 'categories', label: 'Categories', tone: 'neutral' },
 ];
 
 const QUICK_REJECTION_REASONS = [
@@ -159,6 +160,15 @@ export default function AdminMarketplace() {
 
   const [approvingSlotId, setApprovingSlotId] = useState<string | null>(null);
   const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
+
+  // Admin Categories State
+  const [adminCategories, setAdminCategories] = useState<AdminMarketplaceCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState<boolean>(false);
+  const [editingCategory, setEditingCategory] = useState<AdminMarketplaceCategory | null>(null);
+  const [isSubmittingCategory, setIsSubmittingCategory] = useState<boolean>(false);
+  const [togglingCategoryId, setTogglingCategoryId] = useState<string | null>(null);
 
   function getErrorMessage(err: unknown, fallback: string): string {
     if (err && typeof err === 'object' && 'response' in err) {
@@ -257,14 +267,140 @@ export default function AdminMarketplace() {
     }
   };
 
+  const fetchAdminCategories = async () => {
+    setCategoriesLoading(true);
+    setCategoriesError(null);
+    try {
+      const items = await listAdminMarketplaceCategories();
+      setAdminCategories(items);
+    } catch (err: unknown) {
+      setCategoriesError(getErrorMessage(err, 'Failed to load marketplace categories'));
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === 'slots') {
       fetchSlotPurchases();
-    } else {
+    } else if (activeTab !== 'categories') {
       fetchQueue();
     }
     fetchPendingCounts();
   }, [activeTab, page, slotPage, categoryFilter, search, slotStatusFilter]);
+
+  useEffect(() => {
+    let active = true;
+    const loadInitialCategories = async () => {
+      try {
+        const items = await listAdminMarketplaceCategories();
+        if (active) {
+          setAdminCategories(items);
+          setCategoriesError(null);
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setCategoriesError(
+            getErrorMessage(err, 'Failed to load marketplace categories'),
+          );
+        }
+      } finally {
+        if (active) {
+          setCategoriesLoading(false);
+        }
+      }
+    };
+    void loadInitialCategories();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleOpenCreateCategory = () => {
+    setEditingCategory(null);
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleOpenEditCategory = (cat: AdminMarketplaceCategory) => {
+    setEditingCategory(cat);
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleCreateCategory = async (payload: CreateMarketplaceCategoryPayload) => {
+    setIsSubmittingCategory(true);
+    try {
+      const created = await createAdminMarketplaceCategory(payload);
+      setAdminCategories((prev) =>
+        [...prev, created].sort(
+          (a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label),
+        ),
+      );
+      toast.success(`Category "${created.label}" created`);
+      setIsCategoryModalOpen(false);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Failed to create category');
+      toast.error(msg);
+      throw new Error(msg);
+    } finally {
+      setIsSubmittingCategory(false);
+    }
+  };
+
+  const handleUpdateCategory = async (
+    id: string,
+    patch: UpdateMarketplaceCategoryPayload,
+  ) => {
+    setIsSubmittingCategory(true);
+    try {
+      const updated = await updateAdminMarketplaceCategory(id, patch);
+      setAdminCategories((prev) =>
+        prev
+          .map((item) => (item.id === id ? updated : item))
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label)),
+      );
+      toast.success(`Category "${updated.label}" updated`);
+      setIsCategoryModalOpen(false);
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Failed to update category');
+      toast.error(msg);
+      throw new Error(msg);
+    } finally {
+      setIsSubmittingCategory(false);
+    }
+  };
+
+  const handleToggleCategoryActive = async (cat: AdminMarketplaceCategory) => {
+    if (cat.isSystem) return;
+    setTogglingCategoryId(cat.id);
+    try {
+      const updated = await updateAdminMarketplaceCategory(cat.id, {
+        isActive: !cat.isActive,
+      });
+      setAdminCategories((prev) =>
+        prev.map((item) => (item.id === cat.id ? updated : item)),
+      );
+      toast.success(
+        `Category "${updated.label}" ${updated.isActive ? 'enabled' : 'disabled'}`,
+      );
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to update category status'));
+    } finally {
+      setTogglingCategoryId(null);
+    }
+  };
+
+  const categoryFilterOptions = [
+    { value: 'all', label: 'All Categories' },
+    ...(adminCategories.length > 0
+      ? adminCategories.map((c) => ({
+          value: c.slug,
+          label: c.isActive ? c.label : `${c.label} (inactive)`,
+        }))
+      : FALLBACK_MARKETPLACE_CATEGORIES.map((c) => ({
+          value: c.slug,
+          label: c.label,
+        }))),
+  ];
 
   // ── Actions: Slot Purchases (Phase 11) ──
   const handleApproveSlot = async (purchase: AdminSlotPurchase) => {
@@ -630,7 +766,24 @@ export default function AdminMarketplace() {
         })}
       </div>
 
-      {activeTab !== 'slots' ? (
+      {activeTab === 'categories' && (
+        <MarketplaceCategoriesSection
+          categories={adminCategories}
+          loading={categoriesLoading}
+          error={categoriesError}
+          togglingId={togglingCategoryId}
+          onRetry={() => {
+            void fetchAdminCategories();
+          }}
+          onOpenCreate={handleOpenCreateCategory}
+          onOpenEdit={handleOpenEditCategory}
+          onToggleActive={(cat) => {
+            void handleToggleCategoryActive(cat);
+          }}
+        />
+      )}
+
+      {activeTab !== 'categories' && activeTab !== 'slots' && (
         <>
           {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -654,7 +807,7 @@ export default function AdminMarketplace() {
             }}
             className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-purple-500 w-full sm:w-auto"
           >
-            {CATEGORIES.map((c) => (
+            {categoryFilterOptions.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>
@@ -708,8 +861,8 @@ export default function AdminMarketplace() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-base font-bold text-gray-900">{product.name}</h3>
-                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700 capitalize">
-                          {product.category}
+                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700">
+                          {resolveCategoryLabel(product.category, adminCategories)}
                         </span>
                         <span className="px-2 py-0.5 rounded text-xs font-medium bg-purple-50 text-purple-700 capitalize">
                           {product.productType}
@@ -975,7 +1128,9 @@ export default function AdminMarketplace() {
         </div>
       )}
     </>
-  ) : (
+      )}
+
+      {activeTab === 'slots' && (
     <div className="space-y-4">
       {/* Slots Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -1610,6 +1765,15 @@ export default function AdminMarketplace() {
           </div>
         </Modal>
       )}
+
+      <MarketplaceCategoryModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        category={editingCategory}
+        submitting={isSubmittingCategory}
+        onCreate={handleCreateCategory}
+        onUpdate={handleUpdateCategory}
+      />
     </div>
   );
 }

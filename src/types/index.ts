@@ -991,6 +991,7 @@ export type ReminderType =
   | 'payout_rejected'
   | 'payout_completed'
   | 'payout_failed'
+  | 'credit_due_soon'
   | 'credit_overdue'
   | 'pnl_statement_ready';
 
@@ -1639,6 +1640,59 @@ export interface AdminSlotPurchasesResponse {
     totalPages: number;
   };
 }
+
+export type AttributeFieldType = 'text' | 'number' | 'boolean' | 'select';
+
+export interface AttributeDefinition {
+  key: string;
+  label: string;
+  type: AttributeFieldType;
+  required: boolean;
+  integer?: boolean;
+  min?: number;
+  max?: number;
+  maxLength?: number;
+  options?: string[];
+  placeholder?: string;
+  defaultValue?: string | number | boolean;
+  filterable: boolean;
+  sortOrder: number;
+}
+
+export interface AdminMarketplaceCategory {
+  id: string;
+  slug: string;
+  label: string;
+  description: string | null;
+  defaultProductType: 'physical' | 'service' | null;
+  attributeDefinitions: AttributeDefinition[];
+  sortOrder: number;
+  isActive: boolean;
+  isSystem: boolean;
+  productCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateMarketplaceCategoryPayload {
+  slug: string;
+  label: string;
+  description?: string | null;
+  defaultProductType?: 'physical' | 'service' | null;
+  attributeDefinitions: AttributeDefinition[];
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface UpdateMarketplaceCategoryPayload {
+  label?: string;
+  description?: string | null;
+  defaultProductType?: 'physical' | 'service' | null;
+  attributeDefinitions?: AttributeDefinition[];
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
 
 
 

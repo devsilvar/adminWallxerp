@@ -8,8 +8,11 @@ vi.mock('@/lib/axios', () => ({
   default: {
     get: vi.fn(),
     post: vi.fn(),
+    patch: vi.fn(),
   },
-  getErrorMessage: vi.fn((err: any) => err?.message || 'Error'),
+  getErrorMessage: vi.fn((err: unknown) =>
+    err instanceof Error ? err.message : 'Error',
+  ),
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -61,9 +64,10 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    (api.get as any).mockImplementation((url: string, config?: any) => {
+    vi.mocked(api.get).mockImplementation((url: string, config?: unknown) => {
       if (url === '/admin/marketplace') {
-        const status = config?.params?.status || 'pending_approval';
+        const params = (config as { params?: { status?: string } } | undefined)?.params;
+        const status = params?.status || 'pending_approval';
         if (status === 'pending_approval') {
           return Promise.resolve({
             data: {
@@ -102,9 +106,9 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
   });
 
   it('handles one-click approval with optimistic update and toast confirmation', async () => {
-    (api.post as any).mockResolvedValueOnce({
+    vi.mocked(api.post).mockResolvedValueOnce({
       data: { success: true, message: 'Product approved successfully' },
-    });
+    } as never);
 
     render(<AdminMarketplace />);
 
@@ -124,9 +128,9 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
   });
 
   it('opens rejection modal, inputs feedback reason, and submits rejection', async () => {
-    (api.post as any).mockResolvedValueOnce({
+    vi.mocked(api.post).mockResolvedValueOnce({
       data: { success: true, message: 'Product listing rejected' },
-    });
+    } as never);
 
     render(<AdminMarketplace />);
 
@@ -170,13 +174,13 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       images: [],
     };
 
-    (api.get as any).mockResolvedValueOnce({
+    vi.mocked(api.get).mockResolvedValueOnce({
       data: {
         success: true,
         data: [suspectProduct],
         pagination: { page: 1, totalPages: 1, total: 1, limit: 15 },
       },
-    });
+    } as never);
 
     render(<AdminMarketplace />);
 
@@ -206,9 +210,10 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
 
   it('sends If-Match ETag header on approve when version is present and refreshes queue on 409 conflict', async () => {
     const versionedProduct = { ...sampleProduct, version: 4 };
-    (api.get as any).mockImplementation((url: string, config?: any) => {
+    vi.mocked(api.get).mockImplementation((url: string, config?: unknown) => {
       if (url === '/admin/marketplace') {
-        const status = config?.params?.status || 'pending_approval';
+        const params = (config as { params?: { status?: string } } | undefined)?.params;
+        const status = params?.status || 'pending_approval';
         if (status === 'pending_approval') {
           return Promise.resolve({
             data: {
@@ -229,12 +234,12 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       return Promise.reject(new Error('Unknown url'));
     });
 
-    (api.post as any).mockRejectedValueOnce({
+    vi.mocked(api.post).mockRejectedValueOnce({
       response: {
         status: 409,
         data: { error: { message: 'This listing was modified elsewhere. Please refresh and try again.' } },
       },
-    });
+    } as never);
 
     render(<AdminMarketplace />);
 
@@ -242,7 +247,7 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       expect(screen.getByText('Executive Leather Briefcase')).toBeInTheDocument();
     });
 
-    const initialGetCount = (api.get as any).mock.calls.length;
+    const initialGetCount = vi.mocked(api.get).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: /approve/i }));
 
     await waitFor(() => {
@@ -254,7 +259,269 @@ describe('AdminMarketplace Moderation Console (Phase 8)', () => {
       expect(toast.error).toHaveBeenCalledWith(
         'This listing was modified elsewhere. Please refresh and try again.'
       );
-      expect((api.get as any).mock.calls.length).toBeGreaterThan(initialGetCount);
+      expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThan(initialGetCount);
     });
+  });
+
+  it('lists categories in the Categories tab, populates category filter dynamically, and supports creating a custom category', async () => {
+    const seededSystemCategory = {
+      id: 'cat-sys-fashion',
+      slug: 'fashion',
+      label: 'Fashion & Apparel',
+      description: 'Clothing and accessories',
+      defaultProductType: null,
+      attributeDefinitions: [
+        {
+          key: 'size',
+          label: 'Size',
+          type: 'text',
+          required: true,
+          maxLength: 20,
+          filterable: false,
+          sortOrder: 1,
+        },
+      ],
+      sortOrder: 1,
+      isActive: true,
+      isSystem: true,
+      productCount: 4,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    vi.mocked(api.get).mockImplementation((url: string, config?: unknown) => {
+      if (url === '/admin/marketplace/categories') {
+        return Promise.resolve({
+          data: { success: true, data: [seededSystemCategory] },
+        } as never);
+      }
+      if (url === '/admin/marketplace') {
+        const params = (config as { params?: { status?: string } } | undefined)?.params;
+        const status = params?.status || 'pending_approval';
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: status === 'pending_approval' ? [sampleProduct] : [],
+            pagination: {
+              page: 1,
+              totalPages: 1,
+              total: status === 'pending_approval' ? 1 : 0,
+              limit: 15,
+            },
+          },
+        } as never);
+      }
+      if (url === '/admin/marketplace/slots') {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: [],
+            pagination: { page: 1, totalPages: 1, total: 0, limit: 15 },
+          },
+        } as never);
+      }
+      return Promise.reject(new Error('Unknown url'));
+    });
+
+    vi.mocked(api.post).mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          id: 'cat-custom-phones',
+          slug: 'phones-tablets',
+          label: 'Phones & Tablets',
+          description: 'Mobile devices',
+          defaultProductType: 'physical',
+          attributeDefinitions: [
+            {
+              key: 'brand',
+              label: 'Brand',
+              type: 'text',
+              required: true,
+              filterable: true,
+              sortOrder: 1,
+            },
+            {
+              key: 'storage',
+              label: 'Storage',
+              type: 'select',
+              required: false,
+              options: ['64GB', '128GB'],
+              filterable: true,
+              sortOrder: 2,
+            },
+          ],
+          sortOrder: 10,
+          isActive: true,
+          isSystem: false,
+          productCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    render(<AdminMarketplace />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Executive Leather Briefcase')).toBeInTheDocument();
+    });
+
+    // Switch to Categories tab
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Marketplace Categories (1)')).toBeInTheDocument();
+      expect(screen.getByText('Fashion & Apparel')).toBeInTheDocument();
+      expect(screen.getByText('4 listings')).toBeInTheDocument();
+    });
+
+    // System category lock enforced in Edit modal
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Fashion & Apparel' }));
+    expect(screen.getByLabelText(/URL Slug/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Active category/i)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // Open Add Category modal and create Phones & Tablets
+    fireEvent.click(screen.getByRole('button', { name: /Add Category/i }));
+    fireEvent.change(screen.getByLabelText(/Category Label/i), {
+      target: { value: 'Phones & Tablets' },
+    });
+    expect(screen.getByLabelText(/URL Slug/i)).toHaveValue('phones-tablets');
+
+    fireEvent.change(screen.getByLabelText(/Default Product Type/i), {
+      target: { value: 'physical' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Specification/i }));
+    fireEvent.change(screen.getByLabelText(/Display Label/i), {
+      target: { value: 'Brand' },
+    });
+    fireEvent.change(screen.getByLabelText(/Field Key/i), {
+      target: { value: 'brand' },
+    });
+    fireEvent.click(screen.getByLabelText(/^Required$/i));
+    fireEvent.click(screen.getByLabelText(/^Filterable$/i));
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Specification/i }));
+    const labelInputs = screen.getAllByLabelText(/Display Label/i);
+    const keyInputs = screen.getAllByLabelText(/Field Key/i);
+    const typeSelects = screen.getAllByLabelText(/Field Type/i);
+    fireEvent.change(labelInputs[1], { target: { value: 'Storage' } });
+    fireEvent.change(keyInputs[1], { target: { value: 'storage' } });
+    fireEvent.change(typeSelects[1], { target: { value: 'select' } });
+    fireEvent.change(screen.getByLabelText(/Options \(comma-separated\)/i), {
+      target: { value: '64GB, 128GB' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Category/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/admin/marketplace/categories',
+        expect.objectContaining({
+          slug: 'phones-tablets',
+          label: 'Phones & Tablets',
+          defaultProductType: 'physical',
+          attributeDefinitions: expect.arrayContaining([
+            expect.objectContaining({ key: 'brand', required: true, type: 'text' }),
+            expect.objectContaining({
+              key: 'storage',
+              type: 'select',
+              options: ['64GB', '128GB'],
+            }),
+          ]),
+        }),
+      );
+      expect(screen.getByText('Phones & Tablets')).toBeInTheDocument();
+    });
+  });
+
+  it('warns when editing a custom category with existing listings and toggles active state via PATCH', async () => {
+    const customCategory = {
+      id: 'cat-custom-phones',
+      slug: 'phones-tablets',
+      label: 'Phones & Tablets',
+      description: null,
+      defaultProductType: 'physical',
+      attributeDefinitions: [],
+      sortOrder: 9,
+      isActive: true,
+      isSystem: false,
+      productCount: 3,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === '/admin/marketplace/categories') {
+        return Promise.resolve({ data: { success: true, data: [customCategory] } } as never);
+      }
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: [],
+          pagination: { page: 1, totalPages: 1, total: 0, limit: 15 },
+        },
+      } as never);
+    });
+
+    vi.mocked(api.patch).mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { ...customCategory, isActive: false },
+      },
+    } as never);
+
+    render(<AdminMarketplace />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Phones & Tablets')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Phones & Tablets' }));
+    expect(
+      screen.getByText(/3 existing listings currently use this category/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        '/admin/marketplace/categories/cat-custom-phones',
+        { isActive: false },
+      );
+      expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument();
+    });
+  });
+
+  it('BUG-3 regression: shows loading skeleton instead of empty state while initial categories fetch is in flight', async () => {
+    let resolveCats!: (val: { data: { success: boolean; data: unknown[] } }) => void;
+    const pendingCats = new Promise<{ data: { success: boolean; data: unknown[] } }>((res) => {
+      resolveCats = res;
+    });
+
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === '/admin/marketplace/categories') {
+        return pendingCats as ReturnType<typeof api.get>;
+      }
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: [],
+          pagination: { page: 1, totalPages: 1, total: 0, limit: 15 },
+        },
+      } as never);
+    });
+
+    render(<AdminMarketplace />);
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+
+    expect(screen.queryByText('No Categories Configured')).not.toBeInTheDocument();
+
+    resolveCats({ data: { success: true, data: [] } });
+    expect(await screen.findByText('No Categories Configured')).toBeInTheDocument();
   });
 });

@@ -9,9 +9,11 @@ import type { AdminUser } from '@/types/index';
 // Mock dependencies
 vi.mock('@/lib/axios', () => ({
   default: {
+    get: vi.fn(),
     patch: vi.fn(),
   },
-  getErrorMessage: (err: any) => err?.message || 'Error occurred',
+  getErrorMessage: (err: unknown) =>
+    err instanceof Error ? err.message : 'Error occurred',
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -46,6 +48,7 @@ describe('Phase 2 Component Test: ChangePlanModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.get).mockResolvedValue({ data: { data: {} } } as never);
   });
 
   it('renders modal with target user details, current plan, and options when isOpen is true', () => {
@@ -54,10 +57,7 @@ describe('Phase 2 Component Test: ChangePlanModal', () => {
     expect(screen.getByText('Manage User Subscription')).toBeInTheDocument();
     expect(screen.getByText(/Assign or adjust subscription plan for merchant@wallx\.ng/i)).toBeInTheDocument();
     expect(screen.getByText('Current Plan')).toBeInTheDocument();
-    expect(screen.getByText('Starter')).toBeInTheDocument();
-
-    // Verify Tier cards are rendered
-    expect(screen.getByText('Starter')).toBeInTheDocument();
+    expect(screen.getAllByText('Starter').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Business')).toBeInTheDocument();
     expect(screen.getByText('Scale-Up')).toBeInTheDocument();
     expect(screen.getByText('Free Trial')).toBeInTheDocument();
