@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
+import api from '@/lib/axios';
 import { Skeleton, TableSkeleton } from '@/components/ui/Skeleton.tsx';
 import AdminTransferDetailModal from '@/components/admin/AdminTransferDetailModal.tsx';
 import { useAdminStatsStore } from '@/stores/admin.stats.store.ts';
@@ -121,6 +122,19 @@ export default function AdminDashboard() {
     else if (activeTab === 'treasury') treasury.refresh();
   }
 
+  const [isSweeping, setIsSweeping] = useState(false);
+  async function handleSweep() {
+    setIsSweeping(true);
+    try {
+      await api.post('/admin/reminders/sweep');
+      toast.success('Reminder sweep triggered — emails dispatched');
+    } catch {
+      toast.error('Failed to trigger reminder sweep');
+    } finally {
+      setIsSweeping(false);
+    }
+  }
+
   if (isStatsLoading && !stats) {
     return (
       <div className='space-y-4'>
@@ -179,6 +193,17 @@ export default function AdminDashboard() {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin text-primary-600' : ''}`} />
             <span>Refresh</span>
+          </button>
+          <button
+            type='button'
+            onClick={handleSweep}
+            disabled={isSweeping}
+            aria-label='Run reminder sweep now'
+            title='Trigger overdue invoice emails, tax reminders, and credit sweep immediately'
+            className='inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-panel px-3.5 py-2 text-xs font-semibold text-ink shadow-2xs transition-colors hover:bg-panel-subtle disabled:opacity-50'
+          >
+            <Bell className={`h-3.5 w-3.5 ${isSweeping ? 'animate-pulse text-primary-600' : ''}`} />
+            <span>{isSweeping ? 'Running…' : 'Run Sweep'}</span>
           </button>
         </div>
       </div>
