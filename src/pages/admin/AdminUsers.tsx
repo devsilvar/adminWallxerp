@@ -282,6 +282,8 @@ export default function AdminUsers() {
                       <td className='px-3 py-2.5'>
                         {u.role === 'admin' ? (
                           <StatusPill tone='neutral'>Admin</StatusPill>
+                        ) : u.role === 'reviewer' ? (
+                          <StatusPill tone='info'>Reviewer</StatusPill>
                         ) : (
                           <span className='text-ink-muted'>User</span>
                         )}

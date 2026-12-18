@@ -199,8 +199,12 @@ export default function AdminUserDetail() {
 
           {/* Status Badges Header */}
           <div className='flex flex-wrap items-center gap-1.5'>
-            <StatusPill tone={user.role === 'admin' ? 'neutral' : 'neutral'}>
-              {user.role === 'admin' ? 'Platform Admin' : 'Merchant User'}
+            <StatusPill tone={user.role === 'reviewer' ? 'info' : 'neutral'}>
+              {user.role === 'admin'
+                ? 'Platform Admin'
+                : user.role === 'reviewer'
+                ? 'Marketplace Reviewer'
+                : 'Merchant User'}
             </StatusPill>
             <StatusPill tone={user.isActive ? 'success' : 'danger'}>
               {user.isActive ? 'Active Account' : 'Inactive (Suspended)'}

@@ -8,7 +8,7 @@ export interface User {
   nin?: string;
   bvnVerifiedAt?: string;
   ninVerifiedAt?: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'admin' | 'reviewer';
   isVerified: boolean;
   isActive: boolean;
   createdAt: string;
@@ -1564,6 +1564,8 @@ export interface AdminMarketplaceProduct {
   socialTwitter?: string | null;
   status: AdminProductListingStatus;
   version?: number;
+  ratingAvg?: number | null;
+  ratingCount?: number;
   rejectionReason?: string | null;
   approvedAt?: string | null;
   approvedBy?: string | null;
@@ -1775,6 +1777,52 @@ export interface UpdateMarketplaceCategoryPayload {
   attachments?: CategoryAttributeAttachmentInput[];
   sortOrder?: number;
   isActive?: boolean;
+}
+
+export interface AdminMarketplaceReview {
+  id: string;
+  productId: string;
+  businessId: string;
+  reviewerId: string;
+  rating: number;
+  comment: string | null;
+  ownerReply: string | null;
+  ownerRepliedAt: string | null;
+  flaggedAt: string | null;
+  flagReason: string | null;
+  hiddenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  product?: {
+    id: string;
+    name: string;
+    slug: string;
+    status: AdminProductListingStatus;
+  } | null;
+  business?: {
+    id: string;
+    businessName: string;
+  } | null;
+  reviewer?: {
+    id: string;
+    fullName: string | null;
+    email: string;
+    role: 'user' | 'admin' | 'reviewer';
+  } | null;
+}
+
+export interface AdminMarketplaceReviewAnalytics {
+  totalCount: number;
+  visibleCount: number;
+  hiddenCount: number;
+  flaggedCount: number;
+  averageRating: number | null;
+}
+
+export interface AdminMarketplaceReviewsResponse {
+  data: AdminMarketplaceReview[];
+  pagination: Pagination;
+  analytics?: AdminMarketplaceReviewAnalytics;
 }
 
 
