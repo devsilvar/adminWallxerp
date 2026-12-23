@@ -20,6 +20,7 @@ import {
   Settings,
   LifeBuoy,
   Coins,
+  FileText,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/auth.store.ts';
@@ -85,6 +86,7 @@ export default function AdminSidebar({
     { to: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
     { to: '/admin/unverified-inflows', label: 'Unverified Inflows', icon: ArrowDownLeft },
     { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
+    { to: '/admin/cac', label: 'CAC Filings', icon: FileText },
     { to: '/admin/disputes', label: 'Disputes', icon: LifeBuoy },
     { to: '/admin/reviews', label: 'Reviews', icon: Star },
     { to: '/admin/broadcasts', label: 'Broadcasts', icon: Megaphone },

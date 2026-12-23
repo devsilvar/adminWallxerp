@@ -1825,6 +1825,154 @@ export interface AdminMarketplaceReviewsResponse {
   analytics?: AdminMarketplaceReviewAnalytics;
 }
 
+// ─── CAC Business Name Registration Types ───────────────────────────────────
+
+export type CacEntityType = 'business_name';
+
+export type CacStatus =
+  | 'pending_payment'
+  | 'awaiting_details'
+  | 'submitted'
+  | 'queried'
+  | 'approved'
+  | 'rejected';
+
+export type CacPaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+
+export type CacMatchSeverity = 'exact' | 'close' | 'prohibited';
+
+export interface CacNameMatch {
+  name: string;
+  rcNumber: string;
+  severity: CacMatchSeverity;
+  similarityScore: number;
+  reason: string;
+  natureOfBusiness?: string;
+}
+
+export interface CacComplianceIssue {
+  code: string;
+  severity: 'blocker' | 'warning';
+  term: string;
+  message: string;
+}
+
+export interface CacSearchResult {
+  query: string;
+  normalizedQuery: string;
+  available: boolean;
+  verdict: 'available' | 'caution' | 'unavailable';
+  matches: CacNameMatch[];
+  complianceIssues: CacComplianceIssue[];
+  suggestions: string[];
+  checkedAt: string;
+}
+
+export interface CacNatureOfBusinessItem {
+  code: string;
+  category: string;
+  label: string;
+  description: string;
+}
+
+export interface CacBusinessInfo {
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  commencementDate: string;
+  natureOfBusinessCode?: string;
+}
+
+export interface CacProprietorInfo {
+  fullName: string;
+  formerNames?: string;
+  nationality: string;
+  dateOfBirth: string;
+  sex: 'male' | 'female';
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  occupation: string;
+  idType: 'nin_slip' | 'voters_card' | 'drivers_license' | 'international_passport';
+  idNumberLast4: string;
+}
+
+export type CacDocumentKind = 'idDocument' | 'passportPhoto' | 'signature';
+
+export interface CacUploadedDocument {
+  key: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  previewDataUrl?: string;
+}
+
+export interface CacDocuments {
+  idDocument?: CacUploadedDocument | null;
+  passportPhoto?: CacUploadedDocument | null;
+  signature?: CacUploadedDocument | null;
+}
+
+export interface CacStatusTimelineEntry {
+  status: CacStatus;
+  title: string;
+  detail: string;
+  timestamp: string;
+  actor: 'applicant' | 'system' | 'cac_registry';
+}
+
+export interface CacApplication {
+  id: string;
+  userId: string;
+  businessId: string | null;
+  entityType: CacEntityType;
+  proposedName: string;
+  alternateName?: string | null;
+  natureOfBusiness: string | null;
+  status: CacStatus;
+  avCode: string | null;
+  feeAmount: number;
+  paystackRef: string | null;
+  paymentStatus: CacPaymentStatus;
+  businessInfo: CacBusinessInfo | null;
+  proprietors: CacProprietorInfo[] | null;
+  documents: CacDocuments | null;
+  queryReason: string | null;
+  externalId: string | null;
+  bnNumber?: string | null;
+  approvedAt: string | null;
+  submittedAt: string | null;
+  timeline: CacStatusTimelineEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CacConfig {
+  provider: 'mock' | 'fastcac';
+  feeAmount: number;
+  currency: 'NGN';
+  entityType: CacEntityType;
+  natureOfBusinessCatalog: CacNatureOfBusinessItem[];
+}
+
+export interface CacCheckoutInit {
+  application: CacApplication;
+  payment: {
+    reference: string;
+    amount: number;
+    currency: 'NGN';
+    mode: 'mock' | 'paystack';
+    authorizationUrl: string;
+    accessCode: string;
+  };
+}
+
+
 
 
 

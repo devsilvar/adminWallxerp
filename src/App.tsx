@@ -45,6 +45,7 @@ const AdminReviews = lazy(() => import('@/pages/admin/AdminReviews.tsx'));
 const AdminBroadcasts = lazy(() => import('@/pages/admin/AdminBroadcasts.tsx'));
 const AdminMarketplace = lazy(() => import('@/pages/admin/AdminMarketplace.tsx'));
 const AdminDisputes = lazy(() => import('@/pages/admin/AdminDisputes.tsx'));
+const AdminCacFilings = lazy(() => import('@/pages/admin/AdminCacFilings.tsx'));
 const AdminSettings = lazy(() => import('@/pages/admin/AdminSettings.tsx'));
 const NotFound = lazy(() => import('@/pages/NotFound.tsx'));
 
@@ -116,6 +117,8 @@ function AppShell() {
                 <Route path='/admin/subscriptions' element={<AdminSubscriptions />} />
                 <Route path='/admin/marketplace' element={<AdminMarketplace />} />
                 <Route path='/admin/disputes' element={<AdminDisputes />} />
+                <Route path='/admin/cac' element={<AdminCacFilings />} />
+                <Route path='/admin/cac/:id' element={<AdminCacFilings />} />
                 <Route path='/admin/reviews' element={<AdminReviews />} />
                 <Route path='/admin/broadcasts' element={<AdminBroadcasts />} />
                 <Route path='/admin/currency' element={<AdminCurrency />} />
