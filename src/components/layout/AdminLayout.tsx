@@ -1,6 +1,6 @@
 import { useState, useLayoutEffect, useMemo, useRef } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
-import { Menu, ChevronRight, ArrowUpRight } from 'lucide-react';
+import { Menu, ChevronRight } from 'lucide-react';
 import AdminSidebar from './AdminSidebar.tsx';
 import { useAuthStore } from '@/stores/auth.store.ts';
 
@@ -119,16 +119,6 @@ export default function AdminLayout() {
             {/* A configuration flag, not a live signal — the old animated ping
                 implied something was continuously happening here. */}
 
-            <Link
-              to='/dashboard'
-              className='hidden h-7 items-center gap-1.5 rounded border border-hairline-strong bg-panel px-2.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-panel-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none lg:inline-flex'
-            >
-              User App
-              <ArrowUpRight
-                className='h-3 w-3 text-ink-subtle'
-                aria-hidden='true'
-              />
-            </Link>
 
             <Link
               to='/admin/settings'

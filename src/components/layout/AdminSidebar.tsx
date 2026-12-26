@@ -86,7 +86,7 @@ export default function AdminSidebar({
     { to: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
     { to: '/admin/unverified-inflows', label: 'Unverified Inflows', icon: ArrowDownLeft },
     { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
-    { to: '/admin/cac', label: 'CAC Filings', icon: FileText },
+    { to: '/admin/cac', label: 'CAC Registration', icon: FileText },
     { to: '/admin/disputes', label: 'Disputes', icon: LifeBuoy },
     { to: '/admin/reviews', label: 'Reviews', icon: Star },
     { to: '/admin/broadcasts', label: 'Broadcasts', icon: Megaphone },
@@ -99,9 +99,11 @@ export default function AdminSidebar({
     <>
       <div className="flex items-center justify-between border-b border-hairline bg-panel px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-primary-600 text-[11px] font-semibold text-white">
-            PMT
-          </span>
+          <img
+            src="/logo.png"
+            alt="WallX"
+            className="h-8 w-8 shrink-0 rounded object-contain ring-1 ring-black/5"
+          />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-[13px] font-semibold text-ink">WallXERP</span>

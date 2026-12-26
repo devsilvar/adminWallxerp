@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ExternalLink, FileText, Search, Upload, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -155,6 +155,23 @@ export default function AdminCacFilings() {
   const [submittingDecision, setSubmittingDecision] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const drawerBodyRef = useRef<HTMLDivElement | null>(null);
+  const decisionFormRef = useRef<HTMLFormElement | null>(null);
+  const decisionTouchedRef = useRef(false);
+
+  // Switching decision tabs changes form height. Only re-scroll when the form
+  // top has gone above the viewport — never yank the view upward while the
+  // form (and its upload control) is already in sight.
+  useLayoutEffect(() => {
+    const body = drawerBodyRef.current;
+    const form = decisionFormRef.current;
+    if (!decisionTouchedRef.current || !body || !form) return;
+    const formTop = form.offsetTop - body.offsetTop;
+    if (formTop < body.scrollTop) {
+      body.scrollTop = Math.max(0, formTop - 12);
+    }
+  }, [decision]);
+
   useEffect(() => {
     const t = setTimeout(() => {
       setSearch(searchInput.trim());
@@ -210,6 +227,8 @@ export default function AdminCacFilings() {
 
   const openDetailById = async (appId: string, fallbackRow?: AdminCacApplicationRow) => {
     if (fallbackRow) setSelected(fallbackRow);
+    decisionTouchedRef.current = false;
+    if (drawerBodyRef.current) drawerBodyRef.current.scrollTop = 0;
     setDecision('approve');
     setMessage('');
     setBnNumber(fallbackRow?.bnNumber ?? '');
@@ -334,7 +353,7 @@ export default function AdminCacFilings() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="CAC Filings"
+        title="CAC Registration"
         hint="Review submitted Business Name dossiers, verify documents, and issue Approve / Query / Reject decisions."
       />
 
@@ -381,7 +400,7 @@ export default function AdminCacFilings() {
       </Panel>
 
       <Panel>
-        {!hasLoadedOnce && isPageLoading ? (
+        {!hasLoadedOnce ? (
           <TableSkeleton rows={6} columns={5} />
         ) : rows.length === 0 ? (
           <PanelEmpty
@@ -513,7 +532,10 @@ export default function AdminCacFilings() {
               </button>
             </div>
 
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            <div
+              ref={drawerBodyRef}
+              className="flex-1 space-y-5 overflow-y-auto px-5 py-4 [overflow-anchor:none]"
+            >
               {detailLoading ? (
                 <div className="text-sm text-ink-subtle">Loading full dossier…</div>
               ) : (
@@ -672,6 +694,7 @@ export default function AdminCacFilings() {
 
                   {canDecide ? (
                     <form
+                      ref={decisionFormRef}
                       onSubmit={handleSubmitDecision}
                       data-testid="admin-cac-decision-form"
                       className="space-y-4 rounded-md border border-hairline bg-panel-subtle/30 p-4"
@@ -705,7 +728,10 @@ export default function AdminCacFilings() {
                             key={opt.value}
                             type="button"
                             data-testid={`cac-decision-tab-${opt.value}`}
-                            onClick={() => setDecision(opt.value)}
+                            onClick={() => {
+                              decisionTouchedRef.current = true;
+                              setDecision(opt.value);
+                            }}
                             className={`rounded-md border px-3 py-2 text-xs font-semibold transition-colors ${
                               decision === opt.value
                                 ? opt.value === 'approve'
