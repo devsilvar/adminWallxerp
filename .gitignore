@@ -69,3 +69,19 @@ service-account*.json
 *.key
 *.p12
 *.pfx
+
+# =================================
+# AI Agent Files & Folders — never commit
+# =================================
+.claude/
+.agents/
+.impeccable/
+.kilo/
+.gemini/
+.astro/
+*.stackdump
+sh.exe.stackdump
+skills-lock.json
+
+# Scripts folder (may contain sensitive automation)
+scripts/
