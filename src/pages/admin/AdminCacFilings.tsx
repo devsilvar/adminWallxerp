@@ -615,7 +615,11 @@ export default function AdminCacFilings() {
                         <div>
                           <dt className="text-xs text-ink-subtle">Government ID</dt>
                           <dd className="font-medium text-ink">
-                            {proprietor.idType} (****{proprietor.idNumberLast4})
+                            {proprietor.idType} (
+                            {proprietor.idType === 'nin_slip' || proprietor.idNumberLast4.length > 4
+                              ? proprietor.idNumberLast4
+                              : `****${proprietor.idNumberLast4}`}
+                            )
                           </dd>
                         </div>
                         <div className="sm:col-span-2">

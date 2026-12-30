@@ -56,7 +56,7 @@ const sampleRow = {
       state: 'Lagos',
       occupation: 'Designer',
       idType: 'nin_slip',
-      idNumberLast4: '4819',
+      idNumberLast4: '12345674819',
     },
   ],
   documents: {
